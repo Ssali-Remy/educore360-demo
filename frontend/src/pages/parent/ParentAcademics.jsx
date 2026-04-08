@@ -1,0 +1,124 @@
+import { motion } from 'framer-motion';
+import { Printer, BookOpen } from 'lucide-react';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { useFetch } from '../../hooks/useFetch';
+import { gradeColor } from '../../utils/format';
+
+const MOCK = {
+  child: { name: 'Ssemakula Brian', class: 'Primary 4A', term: 'Term 1 2025', admNo: 'KJA/2021/0142' },
+  grades: [
+    { subject: 'Mathematics', opener: 88, midterm: 82, endTerm: 90, total: 87, grade: 'D1' },
+    { subject: 'English Language', opener: 72, midterm: 68, endTerm: 75, total: 72, grade: 'C3' },
+    { subject: 'Science', opener: 91, midterm: 87, endTerm: 94, total: 91, grade: 'D1' },
+    { subject: 'Social Studies', opener: 65, midterm: 70, endTerm: 68, total: 68, grade: 'C4' },
+    { subject: 'Religious Education', opener: 78, midterm: 80, endTerm: 82, total: 80, grade: 'D2' },
+    { subject: 'Physical Education', opener: 82, midterm: 85, endTerm: 88, total: 85, grade: 'D2' },
+  ],
+  classPosition: 3,
+  totalStudents: 35,
+};
+
+const GRADE_BG = {
+  D1: 'bg-emerald-100 border-emerald-200',
+  D2: 'bg-emerald-50 border-emerald-200',
+  C3: 'bg-blue-100 border-blue-200',
+  C4: 'bg-blue-50 border-blue-200',
+  C5: 'bg-sky-50 border-sky-200',
+  C6: 'bg-sky-50 border-sky-200',
+  P7: 'bg-amber-50 border-amber-200',
+  P8: 'bg-amber-100 border-amber-200',
+  F9: 'bg-red-100 border-red-200',
+};
+
+export default function ParentAcademics() {
+  const { data, loading } = useFetch('/dashboard/parent');
+  const d = data || MOCK;
+  const grades = d.grades || MOCK.grades;
+  const child = d.child || MOCK.child;
+
+  const chartData = grades.map(g => ({
+    subject: g.subject.split(' ')[0],
+    score: g.total,
+  }));
+
+  const totalAvg = grades.length > 0 ? Math.round(grades.reduce((s, g) => s + g.total, 0) / grades.length) : 0;
+
+  return (
+    <div className="p-4 md:p-6 space-y-5 max-w-2xl mx-auto">
+      <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}
+        className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-800">Academic Performance</h1>
+          <p className="text-slate-500 text-sm">{child.name} — {child.term}</p>
+        </div>
+        <button onClick={() => window.print()}
+          className="flex items-center gap-2 px-4 py-2 bg-[#0F172A] text-white rounded-xl text-sm font-medium hover:bg-slate-700">
+          <Printer size={14} /> Download Report Card
+        </button>
+      </motion.div>
+
+      {/* Summary Banner */}
+      {loading ? (
+        <div className="h-24 bg-slate-200 rounded-2xl animate-pulse" />
+      ) : (
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}
+          className="bg-[#0F172A] rounded-2xl p-5 text-white grid grid-cols-3 gap-4">
+          <div className="text-center">
+            <p className="text-3xl font-bold text-amber-400">{totalAvg}</p>
+            <p className="text-xs text-slate-400 mt-1">Average Score</p>
+          </div>
+          <div className="text-center border-x border-white/10">
+            <p className="text-3xl font-bold text-emerald-400">{d.classPosition || MOCK.classPosition}</p>
+            <p className="text-xs text-slate-400 mt-1">Class Position</p>
+          </div>
+          <div className="text-center">
+            <p className="text-3xl font-bold text-blue-400">{d.totalStudents || MOCK.totalStudents}</p>
+            <p className="text-xs text-slate-400 mt-1">Students in Class</p>
+          </div>
+        </motion.div>
+      )}
+
+      {/* Subject Grade Cards */}
+      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}
+        className="grid grid-cols-2 gap-3">
+        {grades.map((g, i) => (
+          <div key={i} className={`rounded-2xl border p-4 ${GRADE_BG[g.grade] || 'bg-slate-50 border-slate-200'}`}>
+            <div className="flex items-start justify-between">
+              <div className="flex-1">
+                <div className="flex items-center gap-1.5 mb-1">
+                  <BookOpen size={12} className="text-slate-400" />
+                  <p className="text-xs text-slate-500 font-medium uppercase tracking-wider">{g.subject}</p>
+                </div>
+                <p className={`text-3xl font-bold ${gradeColor(g.grade)}`}>{g.grade}</p>
+                <p className="text-xs text-slate-400 mt-1">Total: {g.total}/100</p>
+              </div>
+            </div>
+            <div className="mt-2 grid grid-cols-3 gap-1 text-xs">
+              {[['Opener', g.opener], ['Mid', g.midterm], ['End', g.endTerm]].map(([label, val]) => (
+                <div key={label} className="text-center bg-white/60 rounded-lg py-1">
+                  <p className="text-slate-400">{label}</p>
+                  <p className="font-bold text-slate-700">{val}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+      </motion.div>
+
+      {/* Bar Chart */}
+      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}
+        className="bg-white rounded-2xl border border-slate-100 p-5 shadow-sm">
+        <h3 className="text-sm font-semibold text-slate-600 uppercase tracking-wider mb-4">Score by Subject</h3>
+        <ResponsiveContainer width="100%" height={200}>
+          <BarChart data={chartData} margin={{ top: 5, right: 5, left: 5, bottom: 5 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke="#F1F5F9" />
+            <XAxis dataKey="subject" tick={{ fontSize: 11 }} />
+            <YAxis domain={[0, 100]} tick={{ fontSize: 11 }} />
+            <Tooltip contentStyle={{ borderRadius: 8, border: 'none', boxShadow: '0 4px 20px rgba(0,0,0,0.1)' }} />
+            <Bar dataKey="score" fill="#F59E0B" radius={[4, 4, 0, 0]} />
+          </BarChart>
+        </ResponsiveContainer>
+      </motion.div>
+    </div>
+  );
+}

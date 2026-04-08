@@ -1,0 +1,295 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id          String    @id @default(cuid())
+  name        String
+  email       String    @unique
+  password    String
+  role        Role      @default(TEACHER)
+  campusId    String?
+  campus      Campus?   @relation(fields: [campusId], references: [id])
+  isActive    Boolean   @default(true)
+  lastLogin   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  notifications Notification[]
+  auditLogs   AuditLog[]
+  attendanceMarked Attendance[] @relation("MarkedBy")
+}
+
+enum Role {
+  IT_MANAGER
+  DIRECTOR
+  BURSAR
+  TEACHER
+  PARENT
+  STUDENT
+}
+
+model Campus {
+  id          String    @id @default(cuid())
+  name        String
+  location    String
+  principal   String?
+  phone       String?
+  email       String?
+  createdAt   DateTime  @default(now())
+  users       User[]
+  students    Student[]
+  staff       Staff[]
+  inventory   InventoryItem[]
+}
+
+model Student {
+  id            String    @id @default(cuid())
+  name          String
+  admissionNo   String    @unique
+  class         String
+  section       String    @default("A")
+  campusId      String
+  campus        Campus    @relation(fields: [campusId], references: [id])
+  parentName    String?
+  parentPhone   String?
+  parentEmail   String?
+  dateOfBirth   DateTime?
+  gender        String    @default("Male")
+  photo         String?
+  address       String?
+  isActive      Boolean   @default(true)
+  createdAt     DateTime  @default(now())
+  feeRecords    FeeRecord[]
+  payments      Payment[]
+  attendance    Attendance[]
+  marks         Mark[]
+}
+
+model FeeRecord {
+  id          String    @id @default(cuid())
+  studentId   String
+  student     Student   @relation(fields: [studentId], references: [id])
+  term        Int       @default(1)
+  year        Int       @default(2025)
+  tuitionFee  Float
+  transportFee Float    @default(0)
+  mealsFee    Float     @default(0)
+  totalFee    Float
+  amountPaid  Float     @default(0)
+  balance     Float
+  status      FeeStatus @default(PENDING)
+  dueDate     DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+enum FeeStatus {
+  PAID
+  PARTIAL
+  PENDING
+  OVERDUE
+}
+
+model Payment {
+  id          String    @id @default(cuid())
+  studentId   String
+  student     Student   @relation(fields: [studentId], references: [id])
+  amount      Float
+  method      PaymentMethod
+  reference   String?
+  term        Int       @default(1)
+  year        Int       @default(2025)
+  receivedBy  String?
+  notes       String?
+  createdAt   DateTime  @default(now())
+}
+
+enum PaymentMethod {
+  CASH
+  MTN_MOBILE_MONEY
+  AIRTEL_MONEY
+  SCHOOLPAY
+  BANK_TRANSFER
+  CHEQUE
+}
+
+model Attendance {
+  id          String    @id @default(cuid())
+  studentId   String
+  student     Student   @relation(fields: [studentId], references: [id])
+  date        DateTime
+  status      AttendanceStatus @default(PRESENT)
+  markedById  String?
+  markedBy    User?     @relation("MarkedBy", fields: [markedById], references: [id])
+  notes       String?
+  createdAt   DateTime  @default(now())
+
+  @@unique([studentId, date])
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+  EXCUSED
+}
+
+model Mark {
+  id          String    @id @default(cuid())
+  studentId   String
+  student     Student   @relation(fields: [studentId], references: [id])
+  subject     String
+  term        Int       @default(1)
+  year        Int       @default(2025)
+  opener      Float     @default(0)
+  midterm     Float     @default(0)
+  endOfTerm   Float     @default(0)
+  total       Float     @default(0)
+  grade       String    @default("F9")
+  teacherComment String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([studentId, subject, term, year])
+}
+
+model Staff {
+  id            String    @id @default(cuid())
+  name          String
+  employeeNo    String    @unique
+  role          String
+  department    String?
+  campusId      String
+  campus        Campus    @relation(fields: [campusId], references: [id])
+  email         String?
+  phone         String?
+  salary        Float
+  nssf          String?
+  tin           String?
+  bankAccount   String?
+  bankName      String?
+  qualification String?
+  joinDate      DateTime?
+  isActive      Boolean   @default(true)
+  createdAt     DateTime  @default(now())
+  payrolls      Payroll[]
+  leaveRequests LeaveRequest[]
+}
+
+model Payroll {
+  id            String    @id @default(cuid())
+  staffId       String
+  staff         Staff     @relation(fields: [staffId], references: [id])
+  month         Int
+  year          Int
+  basicSalary   Float
+  allowances    Float     @default(0)
+  grossSalary   Float
+  nssfEmployee  Float
+  nssfEmployer  Float
+  paye          Float
+  netSalary     Float
+  status        String    @default("PENDING")
+  createdAt     DateTime  @default(now())
+
+  @@unique([staffId, month, year])
+}
+
+model LeaveRequest {
+  id          String    @id @default(cuid())
+  staffId     String
+  staff       Staff     @relation(fields: [staffId], references: [id])
+  leaveType   String
+  startDate   DateTime
+  endDate     DateTime
+  days        Int
+  reason      String?
+  status      String    @default("PENDING")
+  approvedBy  String?
+  createdAt   DateTime  @default(now())
+}
+
+model InventoryItem {
+  id            String    @id @default(cuid())
+  name          String
+  category      String
+  quantity      Int       @default(0)
+  reorderLevel  Int       @default(10)
+  unitCost      Float     @default(0)
+  campusId      String
+  campus        Campus    @relation(fields: [campusId], references: [id])
+  condition     String    @default("Good")
+  location      String?
+  isAsset       Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  issueLog      IssueLog[]
+}
+
+model IssueLog {
+  id          String    @id @default(cuid())
+  itemId      String
+  item        InventoryItem @relation(fields: [itemId], references: [id])
+  issuedTo    String
+  quantity    Int
+  issuedDate  DateTime  @default(now())
+  returnDate  DateTime?
+  returned    Boolean   @default(false)
+  notes       String?
+}
+
+model Notification {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id])
+  type        String    @default("SYSTEM")
+  title       String
+  message     String
+  read        Boolean   @default(false)
+  link        String?
+  createdAt   DateTime  @default(now())
+}
+
+model AuditLog {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id])
+  action      String
+  module      String?
+  details     String?
+  ipAddress   String?
+  userAgent   String?
+  createdAt   DateTime  @default(now())
+}
+
+model Timetable {
+  id          String    @id @default(cuid())
+  class       String
+  section     String    @default("A")
+  campusId    String
+  dayOfWeek   Int
+  period      Int
+  startTime   String
+  endTime     String
+  subject     String
+  teacher     String
+  room        String?
+  createdAt   DateTime  @default(now())
+
+  @@unique([class, section, campusId, dayOfWeek, period])
+}
+
+model Announcement {
+  id          String    @id @default(cuid())
+  title       String
+  body        String
+  campusId    String?
+  targetRole  String?
+  createdBy   String?
+  createdAt   DateTime  @default(now())
+}
