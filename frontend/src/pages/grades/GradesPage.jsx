@@ -130,7 +130,7 @@ function MarkEntryTab() {
                 return (
                   <tr key={m.id} className="hover:bg-slate-50">
                     <td className="px-4 py-3 font-medium text-slate-700">{m.name}</td>
-                    {(['opener', 'midterm', 'endTerm'] as const).map(field => (
+                    {['opener', 'midterm', 'endTerm'].map(field => (
                       <td key={field} className="px-4 py-2">
                         <input type="number" min="0" max="100"
                           className="w-16 px-2 py-1 border border-slate-200 rounded-lg text-sm text-center focus:outline-none focus:ring-2 focus:ring-amber-300"
