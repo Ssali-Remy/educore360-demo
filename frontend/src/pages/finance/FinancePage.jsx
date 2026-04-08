@@ -44,19 +44,31 @@ function LedgerTab() {
   const [payHistory, setPayHistory] = useState(null);
   const [histLoading, setHistLoading] = useState(false);
 
-  const records = data?.records || MOCK_LEDGER;
+  const rawRecords = data?.records || [];
+  const records = rawRecords.length > 0
+    ? rawRecords.map(r => ({
+        id: r.student?.id || r.id,
+        studentName: r.student?.name || r.studentName || 'Unknown',
+        class: r.student?.class || r.class || '',
+        campus: r.student?.campus?.name || r.campus || '',
+        totalFee: r.totalFee || 0,
+        paid: r.amountPaid ?? r.paid ?? 0,
+        balance: r.balance || 0,
+        status: r.status || 'PENDING',
+      }))
+    : MOCK_LEDGER;
   const filtered = records.filter(r => {
-    const matchSearch = r.studentName.toLowerCase().includes(search.toLowerCase());
+    const matchSearch = (r.studentName || '').toLowerCase().includes(search.toLowerCase());
     const matchCampus = !campusFilter || r.campus === campusFilter;
     const matchStatus = !statusFilter || r.status === statusFilter;
     return matchSearch && matchCampus && matchStatus;
   });
 
-  const totalBilled = records.reduce((s, r) => s + r.totalFee, 0);
-  const totalCollected = records.reduce((s, r) => s + r.paid, 0);
-  const totalOutstanding = records.reduce((s, r) => s + r.balance, 0);
+  const totalBilled = records.reduce((s, r) => s + (r.totalFee || 0), 0);
+  const totalCollected = records.reduce((s, r) => s + (r.paid || 0), 0);
+  const totalOutstanding = records.reduce((s, r) => s + (r.balance || 0), 0);
 
-  const campuses = [...new Set(records.map(r => r.campus))];
+  const campuses = [...new Set(records.map(r => r.campus).filter(Boolean))];
 
   const openHistory = async (student) => {
     setSelectedStudent(student);

@@ -34,9 +34,15 @@ export default function Login() {
     } finally { setLoading(false); }
   };
 
-  const quickLogin = (demo) => {
+  const quickLogin = async (demo) => {
     setEmail(demo.email); setPassword(demo.password);
-    setTimeout(() => handleSubmit(), 100);
+    setLoading(true); setError('');
+    try {
+      await login(demo.email, demo.password);
+      navigate('/dashboard');
+    } catch (err) {
+      setError(err.response?.data?.error || 'Login failed.');
+    } finally { setLoading(false); }
   };
 
   return (
