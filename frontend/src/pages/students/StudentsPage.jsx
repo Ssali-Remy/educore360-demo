@@ -49,9 +49,14 @@ export default function StudentsPage() {
   const [detail, setDetail] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
 
-  const students = data?.students || MOCK_STUDENTS;
-  const campuses = [...new Set(students.map(s => s.campus))];
-  const classes = [...new Set(students.map(s => s.class))].sort();
+  const rawStudents = data?.students || MOCK_STUDENTS;
+  const students = rawStudents.map(s => ({
+    ...s,
+    admNo: s.admNo || s.admissionNo || '',
+    campus: typeof s.campus === 'object' ? s.campus?.name : s.campus || '',
+  }));
+  const campuses = [...new Set(students.map(s => s.campus).filter(Boolean))];
+  const classes = [...new Set(students.map(s => s.class).filter(Boolean))].sort();
 
   const filtered = students.filter(s => {
     const ms = s.name.toLowerCase().includes(search.toLowerCase()) || s.admNo.toLowerCase().includes(search.toLowerCase());

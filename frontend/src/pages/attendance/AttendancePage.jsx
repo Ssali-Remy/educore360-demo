@@ -185,7 +185,7 @@ function OverviewTab() {
   const { data, loading } = useFetch('/attendance/overview');
   const [classFilter, setClassFilter] = useState('');
 
-  const records = data?.records || MOCK_OVERVIEW;
+  const records = data?.records || data?.students || MOCK_OVERVIEW;
   const filtered = classFilter ? records.filter(r => r.class === classFilter) : records;
   const classes = [...new Set(records.map(r => r.class))];
 

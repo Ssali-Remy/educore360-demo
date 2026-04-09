@@ -69,7 +69,8 @@ function CalendarMonth({ year, month, attendance }) {
 export default function ParentAttendance() {
   const { data, loading } = useFetch('/dashboard/parent');
   const d = data || MOCK;
-  const att = d.attendanceSummary || MOCK.attendanceSummary;
+  const child = d.child || (d.student ? { name: d.student.name, class: d.student.class } : null) || MOCK.child;
+  const att = d.attendanceSummary || (d.attendanceRate != null ? { present: 0, absent: 0, late: 0, total: 0, percent: d.attendanceRate } : MOCK.attendanceSummary);
   const daily = d.dailyAttendance || MOCK.dailyAttendance;
 
   const now = new Date();
@@ -89,7 +90,7 @@ export default function ParentAttendance() {
     <div className="p-4 md:p-6 space-y-5 max-w-2xl mx-auto">
       <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}>
         <h1 className="text-2xl font-bold text-slate-800">Attendance Record</h1>
-        <p className="text-slate-500 text-sm">{d.child?.name || MOCK.child.name} — {d.child?.class || MOCK.child.class}</p>
+        <p className="text-slate-500 text-sm">{child.name} — {child.class}</p>
       </motion.div>
 
       {/* Summary Cards */}

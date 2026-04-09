@@ -29,7 +29,14 @@ export default function InventoryPage() {
   const [issuing, setIssuing] = useState(false);
   const [issued, setIssued] = useState(false);
 
-  const items = data?.items || MOCK_INVENTORY;
+  const rawItems = data?.items || MOCK_INVENTORY;
+  const items = rawItems.map(item => ({
+    ...item,
+    campus: typeof item.campus === 'object' ? item.campus?.name : item.campus || '',
+    quantity: item.quantity || 0,
+    reorderLevel: item.reorderLevel || 0,
+    unitCost: item.unitCost || 0,
+  }));
   const filtered = items.filter(item => {
     const ms = item.name.toLowerCase().includes(search.toLowerCase());
     const mc = !categoryFilter || item.category === categoryFilter;

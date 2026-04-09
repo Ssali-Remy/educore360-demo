@@ -33,15 +33,20 @@ const GRADE_BG = {
 export default function ParentAcademics() {
   const { data, loading } = useFetch('/dashboard/parent');
   const d = data || MOCK;
-  const grades = d.grades || MOCK.grades;
-  const child = d.child || MOCK.child;
+  const grades = d.grades || d.recentMarks || MOCK.grades;
+  const child = d.child || (d.student ? { name: d.student.name, class: d.student.class, term: 'This Term', admNo: d.student.admissionNo || d.student.admNo } : null) || MOCK.child;
 
-  const chartData = grades.map(g => ({
-    subject: g.subject.split(' ')[0],
+  const normalizedGrades = grades.map(g => ({
+    ...g,
+    endTerm: g.endTerm ?? g.endOfTerm ?? 0,
+    total: g.total || 0,
+  }));
+  const chartData = normalizedGrades.map(g => ({
+    subject: (g.subject || '').split(' ')[0],
     score: g.total,
   }));
 
-  const totalAvg = grades.length > 0 ? Math.round(grades.reduce((s, g) => s + g.total, 0) / grades.length) : 0;
+  const totalAvg = normalizedGrades.length > 0 ? Math.round(normalizedGrades.reduce((s, g) => s + (g.total || 0), 0) / normalizedGrades.length) : 0;
 
   return (
     <div className="p-4 md:p-6 space-y-5 max-w-2xl mx-auto">
@@ -81,7 +86,7 @@ export default function ParentAcademics() {
       {/* Subject Grade Cards */}
       <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}
         className="grid grid-cols-2 gap-3">
-        {grades.map((g, i) => (
+        {normalizedGrades.map((g, i) => (
           <div key={i} className={`rounded-2xl border p-4 ${GRADE_BG[g.grade] || 'bg-slate-50 border-slate-200'}`}>
             <div className="flex items-start justify-between">
               <div className="flex-1">
@@ -94,7 +99,7 @@ export default function ParentAcademics() {
               </div>
             </div>
             <div className="mt-2 grid grid-cols-3 gap-1 text-xs">
-              {[['Opener', g.opener], ['Mid', g.midterm], ['End', g.endTerm]].map(([label, val]) => (
+              {[['Opener', g.opener], ['Mid', g.midterm], ['End', g.endTerm ?? g.endOfTerm]].map(([label, val]) => (
                 <div key={label} className="text-center bg-white/60 rounded-lg py-1">
                   <p className="text-slate-400">{label}</p>
                   <p className="font-bold text-slate-700">{val}</p>

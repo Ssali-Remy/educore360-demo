@@ -305,8 +305,8 @@ function ReportCardTab() {
 // ----- CLASS PERFORMANCE TAB -----
 function ClassPerformanceTab() {
   const { data, loading } = useFetch('/marks?class=Primary 4&section=A&term=1');
-  const records = data?.marks || MOCK_MARKS;
-  const calcTotal = (m) => Math.round((m.opener * 0.3) + (m.midterm * 0.3) + (m.endTerm * 0.4));
+  const records = data?.students || data?.marks || MOCK_MARKS;
+  const calcTotal = (m) => Math.round(((m.opener || 0) * 0.3) + ((m.midterm || 0) * 0.3) + (((m.endTerm ?? m.endOfTerm) || 0) * 0.4));
   const sorted = [...records].sort((a, b) => calcTotal(b) - calcTotal(a));
 
   return (
@@ -339,7 +339,7 @@ function ClassPerformanceTab() {
               {sorted.map((s, i) => {
                 const total = calcTotal(s);
                 return (
-                  <tr key={s.id} className={`hover:bg-slate-50 ${i === 0 ? 'bg-amber-50' : ''}`}>
+                  <tr key={s.id || i} className={`hover:bg-slate-50 ${i === 0 ? 'bg-amber-50' : ''}`}>
                     <td className="px-4 py-3">
                       <span className={`font-bold text-sm ${i === 0 ? 'text-amber-600' : i === 1 ? 'text-slate-500' : i === 2 ? 'text-orange-600' : 'text-slate-400'}`}>{i + 1}</span>
                     </td>

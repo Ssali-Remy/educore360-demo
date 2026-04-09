@@ -34,8 +34,8 @@ const feeStatusConfig = {
 export default function ParentDashboard() {
   const { data, loading } = useFetch('/dashboard/parent');
   const d = data || MOCK;
-  const child = d.child || MOCK.child;
-  const feeBalance = d.feeBalance || MOCK.feeBalance;
+  const child = d.child || (d.student ? { name: d.student.name, class: d.student.class, admNo: d.student.admissionNo || d.student.admNo } : null) || MOCK.child;
+  const feeBalance = d.feeBalance || (data ? { total: 0, paid: 0, balance: data.feeBalance ?? 0, status: data.feeStatus || 'PENDING' } : null) || MOCK.feeBalance;
   const feeConf = feeStatusConfig[feeBalance.status] || feeStatusConfig.PENDING;
 
   return (
@@ -84,17 +84,17 @@ export default function ParentDashboard() {
               <svg viewBox="0 0 36 36" className="w-20 h-20 -rotate-90">
                 <circle cx="18" cy="18" r="15.9" fill="none" stroke="#F1F5F9" strokeWidth="3" />
                 <circle cx="18" cy="18" r="15.9" fill="none" stroke="#10B981" strokeWidth="3"
-                  strokeDasharray={`${d.attendancePercent || 88} ${100 - (d.attendancePercent || 88)}`}
+                  strokeDasharray={`${d.attendancePercent || d.attendanceRate || 88} ${100 - (d.attendancePercent || d.attendanceRate || 88)}`}
                   strokeLinecap="round" />
               </svg>
               <div className="absolute inset-0 flex items-center justify-center">
-                <span className="text-sm font-bold text-slate-700">{d.attendancePercent || 88}%</span>
+                <span className="text-sm font-bold text-slate-700">{d.attendancePercent || d.attendanceRate || 88}%</span>
               </div>
             </div>
             <div>
               <p className="text-sm font-semibold text-slate-600 uppercase tracking-wider">Attendance This Term</p>
-              <p className="text-2xl font-bold text-slate-800 mt-1">{d.attendancePercent || 88}%</p>
-              <p className="text-xs text-slate-400 mt-1">{d.attendancePercent >= 90 ? 'Excellent attendance!' : d.attendancePercent >= 75 ? 'Good attendance' : 'Needs improvement'}</p>
+              <p className="text-2xl font-bold text-slate-800 mt-1">{d.attendancePercent || d.attendanceRate || 88}%</p>
+              <p className="text-xs text-slate-400 mt-1">{(d.attendancePercent || d.attendanceRate || 88) >= 90 ? 'Excellent attendance!' : (d.attendancePercent || d.attendanceRate || 88) >= 75 ? 'Good attendance' : 'Needs improvement'}</p>
             </div>
           </motion.div>
 
@@ -106,7 +106,7 @@ export default function ParentDashboard() {
               <h2 className="text-sm font-semibold text-slate-600 uppercase tracking-wider">Latest Grades</h2>
             </div>
             <div className="grid grid-cols-2 gap-2">
-              {(d.recentGrades || MOCK.recentGrades).map((g, i) => (
+              {(d.recentGrades || d.recentMarks || MOCK.recentGrades).map((g, i) => (
                 <div key={i} className="flex items-center justify-between p-3 bg-slate-50 rounded-xl">
                   <span className="text-sm text-slate-600 font-medium">{g.subject}</span>
                   <span className={`text-sm font-bold ${gradeColor(g.grade)}`}>{g.grade}</span>

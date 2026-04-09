@@ -133,9 +133,9 @@ export default function BursarDashboard() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-50">
-                {(d.recentPayments || MOCK.recentPayments).map((p) => (
-                  <tr key={p.id} className="hover:bg-slate-50 transition-colors">
-                    <td className="px-4 py-3 font-medium text-slate-700">{p.studentName}</td>
+                {(d.recentPayments || MOCK.recentPayments).map((p, idx) => (
+                  <tr key={p.id || idx} className="hover:bg-slate-50 transition-colors">
+                    <td className="px-4 py-3 font-medium text-slate-700">{p.studentName || p.student?.name || 'Unknown'}</td>
                     <td className="px-4 py-3 text-slate-500">{p.class}</td>
                     <td className="px-4 py-3 text-emerald-600 font-semibold">{formatUGX(p.amount)}</td>
                     <td className="px-4 py-3">

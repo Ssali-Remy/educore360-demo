@@ -75,7 +75,7 @@ export default function NotificationsPage() {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-start justify-between gap-2">
                     <p className={`font-semibold text-sm ${!n.read ? 'text-slate-900' : 'text-slate-600'}`}>{n.title}</p>
-                    <span className="text-xs text-slate-400 whitespace-nowrap flex-shrink-0">{formatDateTime(n.time)}</span>
+                    <span className="text-xs text-slate-400 whitespace-nowrap flex-shrink-0">{formatDateTime(n.time || n.createdAt)}</span>
                   </div>
                   <p className="text-sm text-slate-500 mt-0.5 leading-relaxed">{n.message}</p>
                   <div className="flex items-center gap-2 mt-2">

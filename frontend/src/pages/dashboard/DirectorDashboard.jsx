@@ -139,10 +139,10 @@ export default function DirectorDashboard() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-50">
-                {(d.topDefaulters || MOCK.topDefaulters).map((s) => (
-                  <tr key={s.id} className="hover:bg-slate-50">
-                    <td className="px-4 py-3 font-medium text-slate-700">{s.name}</td>
-                    <td className="px-4 py-3 text-slate-500">{s.class}</td>
+                {(d.topDefaulters || MOCK.topDefaulters).map((s, idx) => (
+                  <tr key={s.id || idx} className="hover:bg-slate-50">
+                    <td className="px-4 py-3 font-medium text-slate-700">{s.name || s.student?.name || 'Unknown'}</td>
+                    <td className="px-4 py-3 text-slate-500">{s.class || s.student?.class || ''}</td>
                     <td className="px-4 py-3 text-red-600 font-semibold">{formatUGX(s.balance)}</td>
                   </tr>
                 ))}

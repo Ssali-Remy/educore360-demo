@@ -42,7 +42,11 @@ function DirectoryTab() {
   const [roleFilter, setRoleFilter] = useState('');
   const [selectedStaff, setSelectedStaff] = useState(null);
 
-  const staff = data?.staff || MOCK_STAFF;
+  const rawStaff = data?.staff || MOCK_STAFF;
+  const staff = rawStaff.map(s => ({
+    ...s,
+    campus: typeof s.campus === 'object' ? s.campus?.name : s.campus || '',
+  }));
   const filtered = staff.filter(s => {
     const ms = s.name.toLowerCase().includes(search.toLowerCase());
     const mc = !campusFilter || s.campus === campusFilter;
@@ -50,8 +54,8 @@ function DirectoryTab() {
     return ms && mc && mr;
   });
 
-  const campuses = [...new Set(staff.map(s => s.campus))];
-  const roles = [...new Set(staff.map(s => s.role))];
+  const campuses = [...new Set(staff.map(s => s.campus).filter(Boolean))];
+  const roles = [...new Set(staff.map(s => s.role).filter(Boolean))];
 
   return (
     <div className="space-y-4">
@@ -150,14 +154,22 @@ function DirectoryTab() {
 function PayrollTab() {
   const { data, loading } = useFetch('/staff/payroll');
   const [generated, setGenerated] = useState(false);
-  const payroll = data?.payroll || MOCK_PAYROLL;
+  const rawPayroll = data?.payroll || MOCK_PAYROLL;
+  const payroll = rawPayroll.map(p => ({
+    ...p,
+    basicSalary: p.basicSalary || 0,
+    gross: p.gross ?? p.grossSalary ?? 0,
+    nssf: p.nssf ?? p.nssfEmployee ?? 0,
+    paye: p.paye || 0,
+    net: p.net ?? p.netSalary ?? 0,
+  }));
 
   const totals = payroll.reduce((acc, p) => ({
-    basic: acc.basic + p.basicSalary,
-    gross: acc.gross + p.gross,
-    nssf: acc.nssf + p.nssf,
-    paye: acc.paye + p.paye,
-    net: acc.net + p.net,
+    basic: acc.basic + (p.basicSalary || 0),
+    gross: acc.gross + (p.gross || 0),
+    nssf: acc.nssf + (p.nssf || 0),
+    paye: acc.paye + (p.paye || 0),
+    net: acc.net + (p.net || 0),
   }), { basic: 0, gross: 0, nssf: 0, paye: 0, net: 0 });
 
   return (
@@ -185,8 +197,8 @@ function PayrollTab() {
                 ))}
               </tr></thead>
               <tbody className="divide-y divide-slate-50">
-                {payroll.map((p) => (
-                  <tr key={p.id} className="hover:bg-slate-50">
+                {payroll.map((p, idx) => (
+                  <tr key={p.id || idx} className="hover:bg-slate-50">
                     <td className="px-4 py-3 font-medium text-slate-700">{p.name}</td>
                     <td className="px-4 py-3 text-slate-600">{formatUGX(p.basicSalary)}</td>
                     <td className="px-4 py-3 text-slate-600">{formatUGX(p.gross)}</td>

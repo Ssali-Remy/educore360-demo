@@ -315,8 +315,19 @@ function ArrearsTab() {
   const [reminderLoading, setReminderLoading] = useState(false);
   const [reminderText, setReminderText] = useState('');
 
-  const records = data?.arrears || MOCK_ARREARS;
-  const sorted = [...records].sort((a, b) => b.balance - a.balance);
+  const rawRecords = data?.arrears || [];
+  const records = rawRecords.length > 0
+    ? rawRecords.map(r => ({
+        id: r.id || r.student?.id,
+        studentName: r.studentName || r.student?.name || 'Unknown',
+        class: r.class || r.student?.class || '',
+        campus: r.campus || r.student?.campus?.name || '',
+        balance: r.balance || 0,
+        daysOverdue: r.daysOverdue || 0,
+        status: r.status || 'OVERDUE',
+      }))
+    : MOCK_ARREARS;
+  const sorted = [...records].sort((a, b) => (b.balance || 0) - (a.balance || 0));
 
   const generateReminder = async (student) => {
     setReminderModal(student);
@@ -346,8 +357,8 @@ function ArrearsTab() {
                 ))}
               </tr></thead>
               <tbody className="divide-y divide-slate-50">
-                {sorted.map((r) => (
-                  <tr key={r.id} className="hover:bg-slate-50">
+                {sorted.map((r, idx) => (
+                  <tr key={r.id || idx} className="hover:bg-slate-50">
                     <td className="px-4 py-3 font-medium text-slate-700">{r.studentName}</td>
                     <td className="px-4 py-3 text-slate-500">{r.class}</td>
                     <td className="px-4 py-3 text-slate-500">{r.campus}</td>

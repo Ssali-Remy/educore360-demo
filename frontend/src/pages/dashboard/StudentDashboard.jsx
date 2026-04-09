@@ -47,8 +47,8 @@ export default function StudentDashboard() {
       <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}
         className="bg-[#0F172A] rounded-2xl p-6 text-white">
         <p className="text-slate-400 text-sm">Good {currentHour < 12 ? 'morning' : currentHour < 17 ? 'afternoon' : 'evening'},</p>
-        <h1 className="text-2xl font-bold mt-1">{d.studentName || 'Brian'} 👋</h1>
-        <p className="text-slate-400 text-sm mt-1">{d.class || 'Primary 4A'}</p>
+        <h1 className="text-2xl font-bold mt-1">{d.studentName || d.student?.name || 'Brian'} 👋</h1>
+        <p className="text-slate-400 text-sm mt-1">{d.class || d.student?.class || 'Primary 4A'}</p>
       </motion.div>
 
       {loading ? (
@@ -86,7 +86,7 @@ export default function StudentDashboard() {
               <h2 className="text-sm font-semibold text-slate-600 uppercase tracking-wider">Recent Grades</h2>
             </div>
             <div className="space-y-2">
-              {(d.recentGrades || MOCK.recentGrades).map((g, i) => (
+              {(d.recentGrades || d.recentMarks || MOCK.recentGrades).map((g, i) => (
                 <div key={i} className="flex items-center justify-between p-3 bg-slate-50 rounded-xl">
                   <div>
                     <p className="text-sm font-medium text-slate-700">{g.subject}</p>

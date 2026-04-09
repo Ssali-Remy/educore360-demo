@@ -26,7 +26,11 @@ export default function ParentFees() {
   const { data, loading } = useFetch('/dashboard/parent');
   const [payModal, setPayModal] = useState(false);
   const d = data || MOCK;
-  const fee = d.feeBalance || MOCK.feeBalance;
+  // Normalize: API returns { student, feeBalance: number, feeStatus } while MOCK uses { child, feeBalance: { total, paid, balance, status } }
+  const child = d.child || (d.student ? { name: d.student.name, class: d.student.class, admNo: d.student.admissionNo || d.student.admNo } : null) || MOCK.child;
+  const fee = (d.feeBalance && typeof d.feeBalance === 'object')
+    ? d.feeBalance
+    : (data ? { total: 0, paid: 0, balance: typeof d.feeBalance === 'number' ? d.feeBalance : 0, status: d.feeStatus || 'PENDING', term: 'This Term' } : MOCK.feeBalance);
   const conf = STATUS_CONFIG[fee.status] || STATUS_CONFIG.PENDING;
   const history = d.paymentHistory || MOCK.paymentHistory;
 
@@ -34,7 +38,7 @@ export default function ParentFees() {
     <div className="p-4 md:p-6 space-y-5 max-w-2xl mx-auto">
       <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}>
         <h1 className="text-2xl font-bold text-slate-800">Fee Statement</h1>
-        <p className="text-slate-500 text-sm">{d.child?.name || MOCK.child.name} — {fee.term}</p>
+        <p className="text-slate-500 text-sm">{child.name} — {fee.term}</p>
       </motion.div>
 
       {loading ? (
@@ -154,7 +158,7 @@ export default function ParentFees() {
 
               <div className="mt-4 p-3 bg-slate-50 rounded-xl text-xs text-slate-500">
                 <p className="font-semibold text-slate-700 mb-1">Payment Reference</p>
-                <p>Use: <strong>{d.child?.name || MOCK.child.name} — {d.child?.admNo || MOCK.child.admNo}</strong></p>
+                <p>Use: <strong>{child.name} — {child.admNo}</strong></p>
               </div>
 
               <button onClick={() => setPayModal(false)}

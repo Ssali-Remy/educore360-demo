@@ -78,7 +78,13 @@ function UserManagementTab() {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
 
-  const users = data?.users || MOCK_USERS;
+  const rawUsers = data?.users || MOCK_USERS;
+  const users = rawUsers.map(u => ({
+    ...u,
+    campus: typeof u.campus === 'object' ? u.campus?.name : u.campus || '',
+    active: u.active ?? u.isActive ?? true,
+    lastLogin: u.lastLogin || '',
+  }));
 
   const handleAdd = async (e) => {
     e.preventDefault();
