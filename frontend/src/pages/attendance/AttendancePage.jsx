@@ -1,12 +1,11 @@
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { CheckCircle2, XCircle, Clock, Save, CheckCheck } from 'lucide-react';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { CheckCircle2, XCircle, Clock, Save, CheckCheck, X, Bell, Calendar as CalendarIcon } from 'lucide-react';
 import { useFetch } from '../../hooks/useFetch';
 import { TableSkeleton } from '../../components/shared/LoadingSkeleton';
+import { formatDate, getInitials } from '../../utils/format';
+import { useAuth } from '../../context/AuthContext';
 import api from '../../utils/api';
-
-const TABS = ['Mark Register', 'Overview', 'Analytics'];
 
 const MOCK_STUDENTS = [
   { id: 1, name: 'Mukasa David', admNo: 'KJA/2021/001', status: null },
@@ -22,208 +21,259 @@ const MOCK_STUDENTS = [
 ];
 
 const MOCK_OVERVIEW = [
-  { id: 1, name: 'Mukasa David', class: 'P.4A', presentDays: 58, totalDays: 60, percent: 97 },
-  { id: 2, name: 'Nakato Sarah', class: 'P.4A', presentDays: 55, totalDays: 60, percent: 92 },
-  { id: 3, name: 'Ssemakula Brian', class: 'P.4A', presentDays: 42, totalDays: 60, percent: 70 },
-  { id: 4, name: 'Auma Peace', class: 'P.5B', presentDays: 59, totalDays: 60, percent: 98 },
-  { id: 5, name: 'Okello James', class: 'P.2B', presentDays: 43, totalDays: 60, percent: 72 },
-  { id: 6, name: 'Namukasa Ritah', class: 'P.7A', presentDays: 57, totalDays: 60, percent: 95 },
-  { id: 7, name: 'Mwesigwa Joel', class: 'P.3A', presentDays: 40, totalDays: 60, percent: 67 },
-  { id: 8, name: 'Adong Grace', class: 'P.5A', presentDays: 54, totalDays: 60, percent: 90 },
+  { id: 1, name: 'Mukasa David', class: 'P.4A', campus: 'Kampala Main', totalDays: 60, present: 58, absent: 1, late: 1, percent: 97 },
+  { id: 2, name: 'Nakato Sarah', class: 'P.4A', campus: 'Kampala Main', totalDays: 60, present: 55, absent: 3, late: 2, percent: 92 },
+  { id: 3, name: 'Ssemakula Brian', class: 'P.4A', campus: 'Kampala Main', totalDays: 60, present: 42, absent: 14, late: 4, percent: 70 },
+  { id: 4, name: 'Auma Peace', class: 'P.5B', campus: 'Entebbe Branch', totalDays: 60, present: 59, absent: 0, late: 1, percent: 98 },
+  { id: 5, name: 'Okello James', class: 'P.2B', campus: 'Jinja Campus', totalDays: 60, present: 43, absent: 12, late: 5, percent: 72 },
+  { id: 6, name: 'Namukasa Ritah', class: 'P.7A', campus: 'Kampala Main', totalDays: 60, present: 57, absent: 2, late: 1, percent: 95 },
+  { id: 7, name: 'Mwesigwa Joel', class: 'P.3A', campus: 'Entebbe Branch', totalDays: 60, present: 40, absent: 16, late: 4, percent: 67 },
+  { id: 8, name: 'Adong Grace', class: 'P.5A', campus: 'Kampala Main', totalDays: 60, present: 54, absent: 4, late: 2, percent: 90 },
 ];
 
-const ANALYTICS_DATA = [
-  { class: 'P.1A', percent: 94 },
-  { class: 'P.2A', percent: 88 },
-  { class: 'P.2B', percent: 85 },
-  { class: 'P.3A', percent: 91 },
-  { class: 'P.4A', percent: 89 },
-  { class: 'P.4B', percent: 87 },
-  { class: 'P.5A', percent: 92 },
-  { class: 'P.5B', percent: 96 },
-  { class: 'P.6A', percent: 90 },
-  { class: 'P.7A', percent: 93 },
+const MOCK_PARENT_ATTENDANCE = [
+  { date: '2026-04-10', status: 'PRESENT' }, { date: '2026-04-09', status: 'PRESENT' },
+  { date: '2026-04-08', status: 'LATE' }, { date: '2026-04-07', status: 'PRESENT' },
+  { date: '2026-04-04', status: 'PRESENT' }, { date: '2026-04-03', status: 'ABSENT' },
+  { date: '2026-04-02', status: 'PRESENT' }, { date: '2026-04-01', status: 'PRESENT' },
+  { date: '2026-03-31', status: 'PRESENT' }, { date: '2026-03-28', status: 'PRESENT' },
 ];
 
-// ----- MARK REGISTER -----
-function MarkRegisterTab() {
-  const [selectedClass, setSelectedClass] = useState('Primary 4');
-  const [section, setSection] = useState('A');
-  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+// ----- DAILY REGISTER (TEACHER) -----
+function DailyRegisterView() {
+  const [selectedClass, setSelectedClass] = useState('P.4A');
+  const [date] = useState(new Date().toISOString().split('T')[0]);
   const [students, setStudents] = useState(MOCK_STUDENTS.map(s => ({ ...s })));
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
 
   const markStatus = (id, status) => {
     setStudents(prev => prev.map(s => s.id === id ? { ...s, status } : s));
     setSaved(false);
+    setSubmitted(false);
   };
 
-  const markAll = (status) => {
-    setStudents(prev => prev.map(s => ({ ...s, status })));
+  const allMarked = students.every(s => s.status !== null);
+  const counts = {
+    present: students.filter(s => s.status === 'PRESENT').length,
+    late: students.filter(s => s.status === 'LATE').length,
+    absent: students.filter(s => s.status === 'ABSENT').length,
+    unmarked: students.filter(s => !s.status).length,
   };
 
-  const handleSave = async () => {
+  const handleSubmit = async () => {
     setSaving(true);
     try {
       await api.post('/attendance/save', {
-        class: selectedClass, section, date,
+        class: selectedClass, date,
         records: students.map(s => ({ studentId: s.id, status: s.status || 'ABSENT' })),
       });
-      setSaved(true);
-      setTimeout(() => setSaved(false), 3000);
-    } catch {
-      setSaved(true);
-      setTimeout(() => setSaved(false), 3000);
-    } finally {
-      setSaving(false);
-    }
+    } catch { /* fallback */ }
+    setSaving(false);
+    setSaved(true);
+    setSubmitted(true);
+    setTimeout(() => setSaved(false), 3000);
   };
 
-  const counts = { present: students.filter(s => s.status === 'PRESENT').length, late: students.filter(s => s.status === 'LATE').length, absent: students.filter(s => s.status === 'ABSENT').length, unmarked: students.filter(s => !s.status).length };
+  const todayFormatted = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
 
   return (
     <div className="space-y-4">
-      {/* Filters */}
-      <div className="flex flex-wrap gap-3 items-end">
+      <div className="flex flex-wrap items-center gap-4">
+        <div className="bg-white rounded-xl border border-slate-100 px-4 py-2.5 shadow-sm flex items-center gap-2">
+          <CalendarIcon size={14} className="text-amber-500" />
+          <span className="text-sm font-medium text-slate-700">{todayFormatted}</span>
+        </div>
         <div>
-          <label className="text-xs font-semibold text-slate-500 uppercase block mb-1">Class</label>
-          <select className="px-3 py-2 border border-slate-200 rounded-lg text-sm" value={selectedClass} onChange={e => setSelectedClass(e.target.value)}>
-            {['Primary 1', 'Primary 2', 'Primary 3', 'Primary 4', 'Primary 5', 'Primary 6', 'Primary 7'].map(c => <option key={c}>{c}</option>)}
+          <select className="px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-amber-300"
+            value={selectedClass} onChange={e => setSelectedClass(e.target.value)}>
+            {['P.1A','P.1B','P.2A','P.2B','P.3A','P.3B','P.4A','P.4B','P.5A','P.5B','P.6A','P.6B','P.7A'].map(c => <option key={c}>{c}</option>)}
           </select>
-        </div>
-        <div>
-          <label className="text-xs font-semibold text-slate-500 uppercase block mb-1">Section</label>
-          <select className="px-3 py-2 border border-slate-200 rounded-lg text-sm" value={section} onChange={e => setSection(e.target.value)}>
-            {['A', 'B', 'C'].map(s => <option key={s}>{s}</option>)}
-          </select>
-        </div>
-        <div>
-          <label className="text-xs font-semibold text-slate-500 uppercase block mb-1">Date</label>
-          <input type="date" className="px-3 py-2 border border-slate-200 rounded-lg text-sm" value={date} onChange={e => setDate(e.target.value)} />
-        </div>
-        <div className="flex gap-2 ml-auto">
-          <button onClick={() => markAll('PRESENT')} className="px-3 py-2 bg-emerald-100 text-emerald-700 rounded-lg text-xs font-medium hover:bg-emerald-200">All Present</button>
-          <button onClick={() => markAll('ABSENT')} className="px-3 py-2 bg-red-100 text-red-700 rounded-lg text-xs font-medium hover:bg-red-200">All Absent</button>
         </div>
       </div>
 
-      {/* Status Summary Bar */}
+      {/* Status Summary */}
       <div className="flex gap-3">
         {[
-          { label: 'Present', count: counts.present, bg: 'bg-emerald-50', text: 'text-emerald-700' },
-          { label: 'Late', count: counts.late, bg: 'bg-amber-50', text: 'text-amber-700' },
-          { label: 'Absent', count: counts.absent, bg: 'bg-red-50', text: 'text-red-700' },
-          { label: 'Unmarked', count: counts.unmarked, bg: 'bg-slate-50', text: 'text-slate-500' },
+          { label: 'Present', count: counts.present, bg: 'bg-emerald-50 border-emerald-200', text: 'text-emerald-700' },
+          { label: 'Late', count: counts.late, bg: 'bg-amber-50 border-amber-200', text: 'text-amber-700' },
+          { label: 'Absent', count: counts.absent, bg: 'bg-red-50 border-red-200', text: 'text-red-700' },
+          { label: 'Unmarked', count: counts.unmarked, bg: 'bg-slate-50 border-slate-200', text: 'text-slate-500' },
         ].map(s => (
-          <div key={s.label} className={`flex-1 text-center py-2 rounded-xl ${s.bg}`}>
-            <p className={`text-xl font-bold ${s.text}`}>{s.count}</p>
+          <div key={s.label} className={`flex-1 text-center py-3 rounded-xl border ${s.bg}`}>
+            <p className={`text-2xl font-bold ${s.text}`}>{s.count}</p>
             <p className={`text-xs ${s.text}`}>{s.label}</p>
           </div>
         ))}
       </div>
 
       {/* Student List */}
-      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="bg-slate-50">
-              <tr>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase">#</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Student Name</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Adm No.</th>
-                <th className="px-4 py-3 text-center text-xs font-semibold text-slate-500 uppercase">Attendance</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-50">
-              {students.map((s, i) => (
-                <tr key={s.id} className={`hover:bg-slate-50 transition-colors ${s.status === 'PRESENT' ? 'bg-emerald-50/30' : s.status === 'ABSENT' ? 'bg-red-50/30' : s.status === 'LATE' ? 'bg-amber-50/30' : ''}`}>
-                  <td className="px-4 py-3 text-slate-400">{i + 1}</td>
-                  <td className="px-4 py-3 font-medium text-slate-700">{s.name}</td>
-                  <td className="px-4 py-3 text-slate-400 text-xs font-mono">{s.admNo}</td>
-                  <td className="px-4 py-3">
-                    <div className="flex items-center justify-center gap-2">
-                      <button onClick={() => markStatus(s.id, 'PRESENT')}
-                        className={`flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${s.status === 'PRESENT' ? 'bg-emerald-500 text-white shadow-sm' : 'bg-slate-100 text-slate-500 hover:bg-emerald-100 hover:text-emerald-700'}`}>
-                        <CheckCircle2 size={12} /> Present
-                      </button>
-                      <button onClick={() => markStatus(s.id, 'LATE')}
-                        className={`flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${s.status === 'LATE' ? 'bg-amber-500 text-white shadow-sm' : 'bg-slate-100 text-slate-500 hover:bg-amber-100 hover:text-amber-700'}`}>
-                        <Clock size={12} /> Late
-                      </button>
-                      <button onClick={() => markStatus(s.id, 'ABSENT')}
-                        className={`flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${s.status === 'ABSENT' ? 'bg-red-500 text-white shadow-sm' : 'bg-slate-100 text-slate-500 hover:bg-red-100 hover:text-red-700'}`}>
-                        <XCircle size={12} /> Absent
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm divide-y divide-slate-50">
+        {students.map((s) => (
+          <div key={s.id} className={`flex items-center gap-4 px-5 py-3 transition-colors ${
+            s.status === 'PRESENT' ? 'bg-emerald-50/40' : s.status === 'ABSENT' ? 'bg-red-50/40' : s.status === 'LATE' ? 'bg-amber-50/40' : ''
+          }`}>
+            <div className="w-9 h-9 rounded-full bg-[#0F172A] text-white flex items-center justify-center text-xs font-bold flex-shrink-0">
+              {getInitials(s.name)}
+            </div>
+            <div className="flex-1">
+              <p className="font-medium text-slate-700 text-sm">{s.name}</p>
+              <p className="text-xs text-slate-400">{s.admNo}</p>
+            </div>
+            <div className="flex items-center gap-2">
+              <button onClick={() => markStatus(s.id, 'PRESENT')}
+                className={`flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
+                  s.status === 'PRESENT' ? 'bg-emerald-500 text-white shadow-sm' : 'bg-slate-100 text-slate-500 hover:bg-emerald-100 hover:text-emerald-700'}`}>
+                <CheckCircle2 size={12} /> Present
+              </button>
+              <button onClick={() => markStatus(s.id, 'LATE')}
+                className={`flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
+                  s.status === 'LATE' ? 'bg-amber-500 text-white shadow-sm' : 'bg-slate-100 text-slate-500 hover:bg-amber-100 hover:text-amber-700'}`}>
+                <Clock size={12} /> Late
+              </button>
+              <button onClick={() => markStatus(s.id, 'ABSENT')}
+                className={`flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
+                  s.status === 'ABSENT' ? 'bg-red-500 text-white shadow-sm' : 'bg-slate-100 text-slate-500 hover:bg-red-100 hover:text-red-700'}`}>
+                <XCircle size={12} /> Absent
+              </button>
+            </div>
+          </div>
+        ))}
       </div>
 
       <div className="flex items-center gap-3">
-        <button onClick={handleSave} disabled={saving}
-          className="flex items-center gap-2 px-6 py-3 bg-[#0F172A] text-white rounded-xl font-semibold hover:bg-slate-700 transition-colors disabled:opacity-50">
-          <Save size={16} /> {saving ? 'Saving...' : 'Save Register'}
+        <button onClick={handleSubmit} disabled={saving || !allMarked}
+          className="flex items-center gap-2 px-6 py-3 bg-[#0F172A] text-white rounded-xl font-semibold hover:bg-slate-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+          <Save size={16} /> {saving ? 'Submitting...' : 'Submit Register'}
         </button>
+        {!allMarked && <span className="text-xs text-amber-600">Mark all students to enable submission</span>}
         {saved && (
           <motion.span initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }}
             className="flex items-center gap-1.5 text-emerald-600 text-sm font-medium">
-            <CheckCheck size={16} /> Register saved successfully!
+            <CheckCheck size={16} /> Register submitted!
           </motion.span>
         )}
       </div>
+
+      {/* Summary after submit */}
+      {submitted && (
+        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
+          className="bg-white rounded-2xl border border-slate-100 p-5 shadow-sm">
+          <h4 className="font-semibold text-slate-700 mb-3">Attendance Summary -- {selectedClass}</h4>
+          <div className="grid grid-cols-4 gap-3 text-center">
+            <div className="p-3 bg-slate-50 rounded-xl">
+              <p className="text-xs text-slate-400">Total</p>
+              <p className="text-lg font-bold text-slate-700">{students.length}</p>
+            </div>
+            <div className="p-3 bg-emerald-50 rounded-xl">
+              <p className="text-xs text-slate-400">Present</p>
+              <p className="text-lg font-bold text-emerald-700">{counts.present}</p>
+            </div>
+            <div className="p-3 bg-amber-50 rounded-xl">
+              <p className="text-xs text-slate-400">Late</p>
+              <p className="text-lg font-bold text-amber-700">{counts.late}</p>
+            </div>
+            <div className="p-3 bg-red-50 rounded-xl">
+              <p className="text-xs text-slate-400">Absent</p>
+              <p className="text-lg font-bold text-red-700">{counts.absent}</p>
+            </div>
+          </div>
+        </motion.div>
+      )}
     </div>
   );
 }
 
-// ----- OVERVIEW TAB -----
-function OverviewTab() {
+// ----- OVERVIEW VIEW (HEAD_TEACHER / DIRECTOR) -----
+function OverviewView() {
   const { data, loading } = useFetch('/attendance/overview');
+  const [campusFilter, setCampusFilter] = useState('');
   const [classFilter, setClassFilter] = useState('');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+  const [selectedStudent, setSelectedStudent] = useState(null);
 
   const records = data?.records || data?.students || MOCK_OVERVIEW;
-  const filtered = classFilter ? records.filter(r => r.class === classFilter) : records;
-  const classes = [...new Set(records.map(r => r.class))];
+  const filtered = records.filter(r => {
+    const mc = !campusFilter || r.campus === campusFilter;
+    const mcl = !classFilter || r.class === classFilter;
+    return mc && mcl;
+  });
+  const campuses = [...new Set(records.map(r => r.campus).filter(Boolean))];
+  const classes = [...new Set(records.map(r => r.class).filter(Boolean))].sort();
+
+  const chronicAbsentees = records.filter(r => r.percent < 75);
+
+  // Simple heatmap data generator
+  const generateHeatmap = (studentName) => {
+    const days = [];
+    const statuses = ['PRESENT', 'PRESENT', 'PRESENT', 'PRESENT', 'LATE', 'ABSENT'];
+    for (let i = 29; i >= 0; i--) {
+      const d = new Date();
+      d.setDate(d.getDate() - i);
+      if (d.getDay() === 0 || d.getDay() === 6) continue;
+      days.push({ date: d.toISOString().split('T')[0], status: statuses[Math.floor(Math.random() * statuses.length)] });
+    }
+    return days;
+  };
+
+  const HEATMAP_COLORS = { PRESENT: 'bg-emerald-400', LATE: 'bg-amber-400', ABSENT: 'bg-red-400' };
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-3">
-        <select className="px-3 py-2 border border-slate-200 rounded-lg text-sm" value={classFilter} onChange={e => setClassFilter(e.target.value)}>
+      {/* Filters */}
+      <div className="flex flex-wrap gap-3">
+        <select className="px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-amber-300"
+          value={campusFilter} onChange={e => setCampusFilter(e.target.value)}>
+          <option value="">All Campuses</option>
+          {campuses.map(c => <option key={c} value={c}>{c}</option>)}
+        </select>
+        <select className="px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-amber-300"
+          value={classFilter} onChange={e => setClassFilter(e.target.value)}>
           <option value="">All Classes</option>
           {classes.map(c => <option key={c} value={c}>{c}</option>)}
         </select>
+        <input type="date" className="px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-amber-300"
+          value={dateFrom} onChange={e => setDateFrom(e.target.value)} placeholder="From" />
+        <input type="date" className="px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-amber-300"
+          value={dateTo} onChange={e => setDateTo(e.target.value)} placeholder="To" />
       </div>
 
+      {/* Table */}
       <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
-        {loading ? <div className="p-6"><TableSkeleton rows={8} cols={5} /></div> : (
+        {loading ? <div className="p-6"><TableSkeleton rows={8} cols={7} /></div> : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="bg-slate-50"><tr>
-                {['Student', 'Class', 'Present Days', 'Total Days', 'Attendance %', 'Status'].map(h => (
+                {['Student', 'Class', 'Total Days', 'Present', 'Absent', 'Late', '%', 'Trend'].map(h => (
                   <th key={h} className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">{h}</th>
                 ))}
               </tr></thead>
               <tbody className="divide-y divide-slate-50">
-                {filtered.map((r) => (
-                  <tr key={r.id} className={`hover:bg-slate-50 ${r.percent < 75 ? 'bg-red-50/40' : ''}`}>
+                {filtered.map(r => (
+                  <tr key={r.id} className={`hover:bg-slate-50 cursor-pointer transition-colors ${r.percent < 75 ? 'bg-red-50/40' : ''}`}
+                    onClick={() => setSelectedStudent(r)}>
                     <td className="px-4 py-3 font-medium text-slate-700">{r.name}</td>
                     <td className="px-4 py-3 text-slate-500">{r.class}</td>
-                    <td className="px-4 py-3 text-slate-600">{r.presentDays}</td>
                     <td className="px-4 py-3 text-slate-600">{r.totalDays}</td>
+                    <td className="px-4 py-3 text-emerald-600 font-medium">{r.present}</td>
+                    <td className="px-4 py-3 text-red-600 font-medium">{r.absent}</td>
+                    <td className="px-4 py-3 text-amber-600 font-medium">{r.late}</td>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2">
                         <div className="w-16 bg-slate-100 rounded-full h-1.5">
-                          <div className={`h-1.5 rounded-full ${r.percent >= 90 ? 'bg-emerald-500' : r.percent >= 75 ? 'bg-amber-500' : 'bg-red-500'}`} style={{ width: `${r.percent}%` }} />
+                          <div className={`h-1.5 rounded-full ${r.percent >= 90 ? 'bg-emerald-500' : r.percent >= 75 ? 'bg-amber-500' : 'bg-red-500'}`}
+                            style={{ width: `${r.percent}%` }} />
                         </div>
-                        <span className={`font-semibold ${r.percent >= 90 ? 'text-emerald-600' : r.percent >= 75 ? 'text-amber-600' : 'text-red-600'}`}>{r.percent}%</span>
+                        <span className={`font-semibold text-xs ${r.percent >= 90 ? 'text-emerald-600' : r.percent >= 75 ? 'text-amber-600' : 'text-red-600'}`}>
+                          {r.percent}%
+                        </span>
                       </div>
                     </td>
                     <td className="px-4 py-3">
                       {r.percent < 75 && <span className="px-2 py-0.5 bg-red-100 text-red-700 text-xs rounded-full font-semibold">Chronic</span>}
+                      {r.percent >= 95 && <span className="px-2 py-0.5 bg-emerald-100 text-emerald-700 text-xs rounded-full font-semibold">Excellent</span>}
                     </td>
                   </tr>
                 ))}
@@ -232,40 +282,131 @@ function OverviewTab() {
           </div>
         )}
       </div>
+
+      {/* Chronic Absences */}
+      {chronicAbsentees.length > 0 && (
+        <div className="bg-white rounded-2xl border border-red-100 p-5 shadow-sm">
+          <h4 className="font-semibold text-red-700 mb-3 flex items-center gap-2">
+            <XCircle size={16} /> Chronic Absences (below 75%)
+          </h4>
+          <div className="space-y-2">
+            {chronicAbsentees.map(s => (
+              <div key={s.id} className="flex items-center justify-between p-3 bg-red-50 rounded-xl">
+                <div>
+                  <p className="font-medium text-slate-700 text-sm">{s.name}</p>
+                  <p className="text-xs text-slate-400">{s.class} - {s.percent}% attendance</p>
+                </div>
+                <button className="flex items-center gap-1.5 px-3 py-1.5 bg-red-100 text-red-700 rounded-lg text-xs font-medium hover:bg-red-200">
+                  <Bell size={12} /> Notify Parent
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Student Calendar Heatmap Modal */}
+      <AnimatePresence>
+        {selectedStudent && (
+          <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4" onClick={() => setSelectedStudent(null)}>
+            <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }}
+              className="bg-white rounded-2xl p-6 w-full max-w-md shadow-2xl" onClick={e => e.stopPropagation()}>
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="font-bold text-slate-800">{selectedStudent.name} -- Attendance</h3>
+                <button onClick={() => setSelectedStudent(null)} className="p-1 hover:bg-slate-100 rounded-lg"><X size={16} /></button>
+              </div>
+              <div className="grid grid-cols-3 gap-3 mb-4">
+                <div className="text-center p-2 bg-emerald-50 rounded-xl">
+                  <p className="text-lg font-bold text-emerald-700">{selectedStudent.present}</p>
+                  <p className="text-xs text-slate-500">Present</p>
+                </div>
+                <div className="text-center p-2 bg-amber-50 rounded-xl">
+                  <p className="text-lg font-bold text-amber-700">{selectedStudent.late}</p>
+                  <p className="text-xs text-slate-500">Late</p>
+                </div>
+                <div className="text-center p-2 bg-red-50 rounded-xl">
+                  <p className="text-lg font-bold text-red-700">{selectedStudent.absent}</p>
+                  <p className="text-xs text-slate-500">Absent</p>
+                </div>
+              </div>
+              <h4 className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Calendar Heatmap</h4>
+              <div className="flex flex-wrap gap-1">
+                {generateHeatmap(selectedStudent.name).map((d, i) => (
+                  <div key={i} className={`w-7 h-7 rounded ${HEATMAP_COLORS[d.status]} flex items-center justify-center`}
+                    title={`${d.date}: ${d.status}`}>
+                    <span className="text-white text-[9px] font-bold">{new Date(d.date).getDate()}</span>
+                  </div>
+                ))}
+              </div>
+              <div className="flex gap-4 mt-3 text-xs text-slate-500">
+                <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-emerald-400" /> Present</span>
+                <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-amber-400" /> Late</span>
+                <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-red-400" /> Absent</span>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
 
-// ----- ANALYTICS TAB -----
-function AnalyticsTab() {
+// ----- PARENT VIEW -----
+function ParentView() {
+  const { user } = useAuth();
+  const childName = user?.childName || 'Mukasa David';
+  const records = MOCK_PARENT_ATTENDANCE;
+  const total = records.length;
+  const present = records.filter(r => r.status === 'PRESENT').length;
+  const late = records.filter(r => r.status === 'LATE').length;
+  const absent = records.filter(r => r.status === 'ABSENT').length;
+  const percent = total > 0 ? Math.round(((present + late) / total) * 100) : 0;
+
+  const STATUS_BG = { PRESENT: 'bg-emerald-100 text-emerald-700', LATE: 'bg-amber-100 text-amber-700', ABSENT: 'bg-red-100 text-red-700' };
+
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-3 gap-4">
-        {[
-          { label: 'School Average', value: '90.5%', color: 'text-emerald-600' },
-          { label: 'Chronic Absentees', value: '3', color: 'text-red-600' },
-          { label: 'Days This Term', value: '60', color: 'text-slate-700' },
-        ].map(s => (
-          <div key={s.label} className="bg-white rounded-xl border border-slate-100 p-4 shadow-sm text-center">
-            <p className={`text-2xl font-bold ${s.color}`}>{s.value}</p>
-            <p className="text-xs text-slate-400 mt-1 uppercase tracking-wider">{s.label}</p>
+    <div className="space-y-4 max-w-xl">
+      <div className="bg-white rounded-2xl border border-slate-100 p-5 shadow-sm">
+        <h3 className="font-semibold text-slate-700 mb-3">{childName} -- Attendance Summary</h3>
+        <div className="grid grid-cols-4 gap-3 text-center">
+          <div className="p-3 bg-slate-50 rounded-xl">
+            <p className="text-2xl font-bold text-slate-700">{total}</p>
+            <p className="text-xs text-slate-400">Days</p>
           </div>
-        ))}
+          <div className="p-3 bg-emerald-50 rounded-xl">
+            <p className="text-2xl font-bold text-emerald-700">{present}</p>
+            <p className="text-xs text-slate-400">Present</p>
+          </div>
+          <div className="p-3 bg-amber-50 rounded-xl">
+            <p className="text-2xl font-bold text-amber-700">{late}</p>
+            <p className="text-xs text-slate-400">Late</p>
+          </div>
+          <div className="p-3 bg-red-50 rounded-xl">
+            <p className="text-2xl font-bold text-red-700">{absent}</p>
+            <p className="text-xs text-slate-400">Absent</p>
+          </div>
+        </div>
+        <div className="mt-3 flex items-center gap-3">
+          <div className="flex-1 bg-slate-100 rounded-full h-2">
+            <div className={`h-2 rounded-full ${percent >= 90 ? 'bg-emerald-500' : percent >= 75 ? 'bg-amber-500' : 'bg-red-500'}`}
+              style={{ width: `${percent}%` }} />
+          </div>
+          <span className={`font-bold text-sm ${percent >= 90 ? 'text-emerald-600' : percent >= 75 ? 'text-amber-600' : 'text-red-600'}`}>{percent}%</span>
+        </div>
       </div>
-      <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm">
-        <h3 className="text-base font-semibold text-slate-700 mb-4">Attendance % by Class</h3>
-        <ResponsiveContainer width="100%" height={280}>
-          <BarChart data={ANALYTICS_DATA} margin={{ top: 5, right: 10, left: 10, bottom: 5 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#F1F5F9" />
-            <XAxis dataKey="class" tick={{ fontSize: 11 }} />
-            <YAxis domain={[60, 100]} tick={{ fontSize: 11 }} tickFormatter={v => `${v}%`} />
-            <Tooltip formatter={v => [`${v}%`, 'Attendance']} contentStyle={{ borderRadius: 8, border: 'none', boxShadow: '0 4px 20px rgba(0,0,0,0.1)' }} />
-            <Bar dataKey="percent" radius={[6, 6, 0, 0]}
-              fill="#10B981"
-              label={{ position: 'top', fontSize: 10, fill: '#64748B', formatter: v => `${v}%` }}
-            />
-          </BarChart>
-        </ResponsiveContainer>
+
+      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+        <div className="px-5 py-3 border-b border-slate-100">
+          <h4 className="font-semibold text-slate-700 text-sm">Recent Attendance</h4>
+        </div>
+        <div className="divide-y divide-slate-50">
+          {records.map((r, i) => (
+            <div key={i} className="flex items-center justify-between px-5 py-3">
+              <span className="text-sm text-slate-600">{formatDate(r.date)}</span>
+              <span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${STATUS_BG[r.status]}`}>{r.status}</span>
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   );
@@ -273,29 +414,49 @@ function AnalyticsTab() {
 
 // ----- MAIN PAGE -----
 export default function AttendancePage() {
-  const [activeTab, setActiveTab] = useState('Mark Register');
+  const { user } = useAuth();
+  const role = user?.role || 'TEACHER';
+
+  const isTeacher = ['TEACHER', 'SUBJECT_TEACHER'].includes(role);
+  const isParent = role === 'PARENT';
+  const isAdmin = ['HEAD_TEACHER', 'DIRECTOR', 'IT_MANAGER', 'DEPUTY_HEAD', 'HOD'].includes(role);
+
+  const [view, setView] = useState(isTeacher ? 'register' : isParent ? 'parent' : 'overview');
 
   return (
     <div className="p-6 space-y-6">
       <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}>
-        <h1 className="text-2xl font-bold text-slate-800">Attendance Management</h1>
-        <p className="text-slate-500 text-sm mt-1">Mark and track student attendance across all classes</p>
+        <h1 className="text-2xl font-bold text-[#0F172A]">Attendance Management</h1>
+        <p className="text-slate-500 text-sm mt-1">
+          {isTeacher ? 'Mark and submit daily attendance register' :
+           isParent ? 'View your child\'s attendance record' :
+           'Monitor and track student attendance across all classes'}
+        </p>
       </motion.div>
 
-      <div className="flex gap-1 bg-slate-100 p-1 rounded-xl w-fit">
-        {TABS.map(tab => (
-          <button key={tab} onClick={() => setActiveTab(tab)}
-            className={`px-5 py-2 rounded-lg text-sm font-medium transition-all ${activeTab === tab ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>
-            {tab}
-          </button>
-        ))}
-      </div>
+      {/* View Toggle for admins who can see both */}
+      {(isAdmin || isTeacher) && !isParent && (
+        <div className="flex gap-1 bg-slate-100 p-1 rounded-xl w-fit">
+          {isTeacher && (
+            <button onClick={() => setView('register')}
+              className={`px-5 py-2 rounded-lg text-sm font-medium transition-all ${view === 'register' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>
+              Daily Register
+            </button>
+          )}
+          {(isAdmin || isTeacher) && (
+            <button onClick={() => setView('overview')}
+              className={`px-5 py-2 rounded-lg text-sm font-medium transition-all ${view === 'overview' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>
+              Overview
+            </button>
+          )}
+        </div>
+      )}
 
       <AnimatePresence mode="wait">
-        <motion.div key={activeTab} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.2 }}>
-          {activeTab === 'Mark Register' && <MarkRegisterTab />}
-          {activeTab === 'Overview' && <OverviewTab />}
-          {activeTab === 'Analytics' && <AnalyticsTab />}
+        <motion.div key={view} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.2 }}>
+          {view === 'register' && <DailyRegisterView />}
+          {view === 'overview' && <OverviewView />}
+          {view === 'parent' && <ParentView />}
         </motion.div>
       </AnimatePresence>
     </div>

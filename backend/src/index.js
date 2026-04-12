@@ -17,6 +17,9 @@ const aiRoutes = require('./routes/ai');
 const timetableRoutes = require('./routes/timetable');
 const dashboardRoutes = require('./routes/dashboard');
 const settingsRoutes = require('./routes/settings');
+const messageRoutes = require('./routes/messages');
+const clubRoutes = require('./routes/clubs');
+const staffAttendanceRoutes = require('./routes/staff-attendance');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -81,6 +84,9 @@ app.use('/api/ai', aiRoutes);
 app.use('/api/timetable', timetableRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/settings', settingsRoutes);
+app.use('/api/messages', messageRoutes);
+app.use('/api/clubs', clubRoutes);
+app.use('/api/staff-attendance', staffAttendanceRoutes);
 
 // Error handler
 app.use((err, req, res, next) => {

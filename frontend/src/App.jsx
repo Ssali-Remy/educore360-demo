@@ -16,6 +16,10 @@ import StudentsPage from './pages/students/StudentsPage';
 import ParentFees from './pages/parent/ParentFees';
 import ParentAttendance from './pages/parent/ParentAttendance';
 import ParentAcademics from './pages/parent/ParentAcademics';
+import MessagesPage from './pages/messages/MessagesPage';
+import ClubsPage from './pages/clubs/ClubsPage';
+import AdmissionsPage from './pages/admissions/AdmissionsPage';
+import StaffAttendancePage from './pages/staff-attendance/StaffAttendancePage';
 
 function ProtectedRoute({ children }) {
   const { user, loading } = useAuth();
@@ -48,6 +52,10 @@ function AppRoutes() {
         <Route path="reports" element={<ReportsPage />} />
         <Route path="notifications" element={<NotificationsPage />} />
         <Route path="settings" element={<SettingsPage />} />
+        <Route path="messages" element={<MessagesPage />} />
+        <Route path="clubs" element={<ClubsPage />} />
+        <Route path="admissions" element={<AdmissionsPage />} />
+        <Route path="staff-attendance" element={<StaffAttendancePage />} />
         <Route path="parent/fees" element={<ParentFees />} />
         <Route path="parent/attendance" element={<ParentAttendance />} />
         <Route path="parent/academics" element={<ParentAcademics />} />

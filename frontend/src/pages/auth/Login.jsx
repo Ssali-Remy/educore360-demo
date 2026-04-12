@@ -4,13 +4,53 @@ import { motion } from 'framer-motion';
 import { GraduationCap, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
-const demoLogins = [
-  { label: 'IT Manager', email: 'it@educore360.demo', password: 'ITManager2025', color: 'bg-purple-500' },
-  { label: 'Director', email: 'director@educore360.demo', password: 'Director2025', color: 'bg-blue-500' },
-  { label: 'Bursar', email: 'finance@educore360.demo', password: 'Finance2025', color: 'bg-emerald-500' },
-  { label: 'Teacher', email: 'teacher@educore360.demo', password: 'Teacher2025', color: 'bg-amber-500' },
-  { label: 'Parent', email: 'parent@educore360.demo', password: 'Parent2025', color: 'bg-orange-500' },
-  { label: 'Student', email: 'student@educore360.demo', password: 'Student2025', color: 'bg-rose-500' },
+const demoLoginGroups = [
+  {
+    heading: 'Leadership',
+    logins: [
+      { label: 'IT Manager', email: 'it@kja.edu', password: 'ITManager2025', color: 'bg-purple-500' },
+      { label: 'Director', email: 'director@kja.edu', password: 'Director2025', color: 'bg-blue-500' },
+      { label: 'Finance Ctrl', email: 'fc@kja.edu', password: 'Finance2025', color: 'bg-cyan-500' },
+      { label: 'Auditor', email: 'auditor@kja.edu', password: 'Auditor2025', color: 'bg-slate-500' },
+    ],
+  },
+  {
+    heading: 'Campus',
+    logins: [
+      { label: 'Head Teacher', email: 'ht@kja.edu', password: 'HeadTeacher2025', color: 'bg-indigo-500' },
+      { label: 'Deputy Head', email: 'dh@kja.edu', password: 'Deputy2025', color: 'bg-violet-500' },
+      { label: 'HOD', email: 'hod@kja.edu', password: 'HOD2025', color: 'bg-fuchsia-500' },
+      { label: 'Head of Section', email: 'hos@kja.edu', password: 'HOS2025', color: 'bg-pink-500' },
+    ],
+  },
+  {
+    heading: 'Finance',
+    logins: [
+      { label: 'Sr Accountant', email: 'sa@kja.edu', password: 'SrAccount2025', color: 'bg-emerald-500' },
+      { label: 'Bursar', email: 'bursar@kja.edu', password: 'Bursar2025', color: 'bg-green-500' },
+    ],
+  },
+  {
+    heading: 'Academic',
+    logins: [
+      { label: 'Data Manager', email: 'dm@kja.edu', password: 'DataMgr2025', color: 'bg-teal-500' },
+      { label: 'Exam Coord', email: 'ec@kja.edu', password: 'ExamCoord2025', color: 'bg-sky-500' },
+    ],
+  },
+  {
+    heading: 'Teaching',
+    logins: [
+      { label: 'Teacher', email: 'teacher@kja.edu', password: 'Teacher2025', color: 'bg-amber-500' },
+      { label: 'Subject Teacher', email: 'subject@kja.edu', password: 'Subject2025', color: 'bg-yellow-500' },
+    ],
+  },
+  {
+    heading: 'External',
+    logins: [
+      { label: 'Parent', email: 'parent@kja.edu', password: 'Parent2025', color: 'bg-orange-500' },
+      { label: 'Student', email: 'student@kja.edu', password: 'Student2025', color: 'bg-rose-500' },
+    ],
+  },
 ];
 
 export default function Login() {
@@ -47,7 +87,7 @@ export default function Login() {
 
   return (
     <div className="min-h-screen bg-[#0F172A] flex items-center justify-center p-4">
-      <div className="w-full max-w-md">
+      <div className="w-full max-w-2xl">
         <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>
           {/* Logo */}
           <div className="text-center mb-8">
@@ -59,7 +99,7 @@ export default function Login() {
           </div>
 
           {/* Form */}
-          <div className="bg-white/5 backdrop-blur-sm border border-white/10 rounded-2xl p-7">
+          <div className="bg-white/5 backdrop-blur-sm border border-white/10 rounded-2xl p-7 max-w-md mx-auto">
             <h2 className="text-white font-semibold text-lg mb-5">Sign in to your account</h2>
             {error && <div className="bg-red-500/20 border border-red-500/30 text-red-300 text-sm rounded-xl px-4 py-3 mb-4">{error}</div>}
 
@@ -91,13 +131,20 @@ export default function Login() {
 
           {/* Demo logins */}
           <div className="mt-6">
-            <p className="text-slate-500 text-xs text-center mb-3 uppercase tracking-wider">Quick Demo Login</p>
-            <div className="grid grid-cols-3 gap-2">
-              {demoLogins.map((d) => (
-                <button key={d.email} onClick={() => quickLogin(d)} disabled={loading}
-                  className={`${d.color} hover:opacity-90 text-white text-xs font-medium py-2.5 px-3 rounded-xl transition-all duration-200 active:scale-95 disabled:opacity-50`}>
-                  {d.label}
-                </button>
+            <p className="text-slate-500 text-xs text-center mb-4 uppercase tracking-wider">Quick Demo Login</p>
+            <div className="space-y-3">
+              {demoLoginGroups.map((group) => (
+                <div key={group.heading}>
+                  <p className="text-slate-500 text-[10px] uppercase tracking-widest font-semibold mb-1.5 px-1">{group.heading}</p>
+                  <div className="grid grid-cols-4 gap-2">
+                    {group.logins.map((d) => (
+                      <button key={d.email} onClick={() => quickLogin(d)} disabled={loading}
+                        className={`${d.color} hover:opacity-90 text-white text-xs font-medium py-2 px-2 rounded-xl transition-all duration-200 active:scale-95 disabled:opacity-50 truncate`}>
+                        {d.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               ))}
             </div>
           </div>

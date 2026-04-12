@@ -41,7 +41,18 @@ export default function ITManagerDashboard() {
   const { data, loading, error } = useFetch('/dashboard/it-manager');
   const navigate = useNavigate();
 
-  const d = data || MOCK;
+  const raw = data || {};
+  const kpis = raw.kpis || {};
+  const d = {
+    totalStudents: kpis.totalStudents ?? MOCK.totalStudents,
+    totalStaff: kpis.totalStaff ?? MOCK.totalStaff,
+    feeCollectionRate: kpis.collectionRate ?? MOCK.feeCollectionRate,
+    campuses: kpis.totalCampuses ?? MOCK.campuses,
+    activeUsers: kpis.activeUsers ?? MOCK.activeUsers,
+    systemHealth: 'Healthy',
+    campusComparison: raw.campusStats?.map(c => ({ campus: c.name, students: c._count?.students || c.students || 0 })) || MOCK.campusComparison,
+    auditLog: raw.recentAudit || MOCK.auditLog,
+  };
 
   return (
     <div className="p-6 space-y-6">
@@ -59,12 +70,12 @@ export default function ITManagerDashboard() {
       ) : (
         <motion.div variants={container} initial="hidden" animate="show"
           className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
-          <KPICard title="Total Students" value={d.totalStudents?.toLocaleString() || '1,247'} icon={Users} color="blue" subtitle="Across all campuses" />
-          <KPICard title="Total Staff" value={d.totalStaff || 89} icon={UserCheck} color="green" subtitle="Teachers & admin" />
-          <KPICard title="Fee Collection" value={`${d.feeCollectionRate || 78}%`} icon={DollarSign} color="amber" subtitle="This term" trend={5} />
-          <KPICard title="Campuses" value={d.campuses || 3} icon={Building2} color="purple" subtitle="Active branches" />
-          <KPICard title="Active Users" value={d.activeUsers || 42} icon={Activity} color="green" subtitle="Right now" />
-          <KPICard title="System Health" value={d.systemHealth || 'Healthy'} icon={Shield} color="green" subtitle="All systems OK" />
+          <KPICard title="Total Students" value={d.totalStudents?.toLocaleString()} icon={Users} color="blue" subtitle="Across all campuses" />
+          <KPICard title="Total Staff" value={d.totalStaff} icon={UserCheck} color="green" subtitle="Teachers & admin" />
+          <KPICard title="Fee Collection" value={`${d.feeCollectionRate}%`} icon={DollarSign} color="amber" subtitle="This term" trend={5} />
+          <KPICard title="Campuses" value={d.campuses} icon={Building2} color="purple" subtitle="Active branches" />
+          <KPICard title="Active Users" value={d.activeUsers} icon={Activity} color="green" subtitle="Right now" />
+          <KPICard title="System Health" value={d.systemHealth} icon={Shield} color="green" subtitle="All systems OK" />
         </motion.div>
       )}
 
@@ -136,17 +147,22 @@ export default function ITManagerDashboard() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-50">
-                {(d.auditLog || MOCK.auditLog).map((log) => (
-                  <tr key={log.id} className="hover:bg-slate-50 transition-colors">
-                    <td className="px-4 py-3 text-slate-700 font-medium">{log.user}</td>
-                    <td className="px-4 py-3 text-slate-600">{log.action}</td>
-                    <td className="px-4 py-3">
-                      <span className="px-2 py-0.5 bg-blue-50 text-blue-700 text-xs rounded-full font-medium">{log.module}</span>
-                    </td>
-                    <td className="px-4 py-3 text-slate-400 text-xs">{formatDateTime(log.time)}</td>
-                    <td className="px-4 py-3 text-slate-400 font-mono text-xs">{log.ip}</td>
-                  </tr>
-                ))}
+                {(d.auditLog || MOCK.auditLog).map((log, idx) => {
+                  const userName = typeof log.user === 'object' ? (log.user?.name || log.user?.email || '-') : (log.user || '-');
+                  const time = log.time || log.createdAt;
+                  const ip = log.ip || log.ipAddress || '-';
+                  return (
+                    <tr key={log.id || idx} className="hover:bg-slate-50 transition-colors">
+                      <td className="px-4 py-3 text-slate-700 font-medium">{userName}</td>
+                      <td className="px-4 py-3 text-slate-600">{log.action || '-'}</td>
+                      <td className="px-4 py-3">
+                        <span className="px-2 py-0.5 bg-blue-50 text-blue-700 text-xs rounded-full font-medium">{log.module || '-'}</span>
+                      </td>
+                      <td className="px-4 py-3 text-slate-400 text-xs">{time ? formatDateTime(time) : '-'}</td>
+                      <td className="px-4 py-3 text-slate-400 font-mono text-xs">{ip}</td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

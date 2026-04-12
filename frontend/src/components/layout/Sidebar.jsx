@@ -1,10 +1,11 @@
 import { NavLink, useNavigate } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { useAuth } from '../../context/AuthContext';
 import {
   LayoutDashboard, Users, DollarSign, Calendar, BookOpen,
   Clock, UserCheck, Package, FileText, Settings, Bell,
-  LogOut, GraduationCap, Home, ChevronRight
+  LogOut, GraduationCap, Home, Shield, Award, UsersRound,
+  MessagesSquare, Trophy
 } from 'lucide-react';
 
 const navItems = {
@@ -17,6 +18,7 @@ const navItems = {
     { icon: BookOpen, label: 'Grades', to: '/grades' },
     { icon: Clock, label: 'Timetable', to: '/timetable' },
     { icon: Package, label: 'Inventory', to: '/inventory' },
+    { icon: Trophy, label: 'Clubs', to: '/clubs' },
     { icon: FileText, label: 'Reports', to: '/reports' },
     { icon: Bell, label: 'Notifications', to: '/notifications' },
     { icon: Settings, label: 'Settings', to: '/settings' },
@@ -31,6 +33,56 @@ const navItems = {
     { icon: FileText, label: 'Reports', to: '/reports' },
     { icon: Bell, label: 'Notifications', to: '/notifications' },
   ],
+  FINANCIAL_CONTROLLER: [
+    { icon: LayoutDashboard, label: 'Dashboard', to: '/dashboard' },
+    { icon: DollarSign, label: 'Finance', to: '/finance' },
+    { icon: UserCheck, label: 'Staff & HR', to: '/staff' },
+    { icon: FileText, label: 'Reports', to: '/reports' },
+    { icon: Bell, label: 'Notifications', to: '/notifications' },
+  ],
+  AUDITOR: [
+    { icon: LayoutDashboard, label: 'Dashboard', to: '/dashboard' },
+    { icon: Shield, label: 'Finance', to: '/finance' },
+    { icon: FileText, label: 'Reports', to: '/reports' },
+    { icon: Bell, label: 'Notifications', to: '/notifications' },
+  ],
+  HEAD_TEACHER: [
+    { icon: LayoutDashboard, label: 'Dashboard', to: '/dashboard' },
+    { icon: Users, label: 'Students', to: '/students' },
+    { icon: UserCheck, label: 'Staff & HR', to: '/staff' },
+    { icon: Calendar, label: 'Attendance', to: '/attendance' },
+    { icon: BookOpen, label: 'Grades', to: '/grades' },
+    { icon: Clock, label: 'Timetable', to: '/timetable' },
+    { icon: Package, label: 'Inventory', to: '/inventory' },
+    { icon: Trophy, label: 'Clubs', to: '/clubs' },
+    { icon: Bell, label: 'Notifications', to: '/notifications' },
+  ],
+  DEPUTY_HEAD: [
+    { icon: LayoutDashboard, label: 'Dashboard', to: '/dashboard' },
+    { icon: Users, label: 'Students', to: '/students' },
+    { icon: Calendar, label: 'Attendance', to: '/attendance' },
+    { icon: Clock, label: 'Timetable', to: '/timetable' },
+    { icon: Bell, label: 'Notifications', to: '/notifications' },
+  ],
+  HOD: [
+    { icon: LayoutDashboard, label: 'Dashboard', to: '/dashboard' },
+    { icon: BookOpen, label: 'Grades', to: '/grades' },
+    { icon: FileText, label: 'Reports', to: '/reports' },
+    { icon: Bell, label: 'Notifications', to: '/notifications' },
+  ],
+  HEAD_OF_SECTION: [
+    { icon: LayoutDashboard, label: 'Dashboard', to: '/dashboard' },
+    { icon: Calendar, label: 'Attendance', to: '/attendance' },
+    { icon: Users, label: 'Students', to: '/students' },
+    { icon: Bell, label: 'Notifications', to: '/notifications' },
+  ],
+  SENIOR_ACCOUNTANT: [
+    { icon: LayoutDashboard, label: 'Dashboard', to: '/dashboard' },
+    { icon: DollarSign, label: 'Finance', to: '/finance' },
+    { icon: UserCheck, label: 'Staff & HR', to: '/staff' },
+    { icon: FileText, label: 'Reports', to: '/reports' },
+    { icon: Bell, label: 'Notifications', to: '/notifications' },
+  ],
   BURSAR: [
     { icon: LayoutDashboard, label: 'Dashboard', to: '/dashboard' },
     { icon: DollarSign, label: 'Finance', to: '/finance' },
@@ -38,9 +90,30 @@ const navItems = {
     { icon: FileText, label: 'Reports', to: '/reports' },
     { icon: Bell, label: 'Notifications', to: '/notifications' },
   ],
+  DATA_MANAGER: [
+    { icon: LayoutDashboard, label: 'Dashboard', to: '/dashboard' },
+    { icon: Users, label: 'Students', to: '/students' },
+    { icon: BookOpen, label: 'Grades', to: '/grades' },
+    { icon: FileText, label: 'Reports', to: '/reports' },
+    { icon: Bell, label: 'Notifications', to: '/notifications' },
+  ],
+  EXAM_COORDINATOR: [
+    { icon: LayoutDashboard, label: 'Dashboard', to: '/dashboard' },
+    { icon: BookOpen, label: 'Grades', to: '/grades' },
+    { icon: Clock, label: 'Timetable', to: '/timetable' },
+    { icon: FileText, label: 'Reports', to: '/reports' },
+    { icon: Bell, label: 'Notifications', to: '/notifications' },
+  ],
   TEACHER: [
     { icon: LayoutDashboard, label: 'Dashboard', to: '/dashboard' },
     { icon: Calendar, label: 'Attendance', to: '/attendance' },
+    { icon: BookOpen, label: 'Grades', to: '/grades' },
+    { icon: Clock, label: 'Timetable', to: '/timetable' },
+    { icon: MessagesSquare, label: 'Messages', to: '/messages' },
+    { icon: Bell, label: 'Notifications', to: '/notifications' },
+  ],
+  SUBJECT_TEACHER: [
+    { icon: LayoutDashboard, label: 'Dashboard', to: '/dashboard' },
     { icon: BookOpen, label: 'Grades', to: '/grades' },
     { icon: Clock, label: 'Timetable', to: '/timetable' },
     { icon: Bell, label: 'Notifications', to: '/notifications' },
@@ -50,12 +123,14 @@ const navItems = {
     { icon: DollarSign, label: 'Fees', to: '/parent/fees' },
     { icon: Calendar, label: 'Attendance', to: '/parent/attendance' },
     { icon: BookOpen, label: 'Academics', to: '/parent/academics' },
+    { icon: MessagesSquare, label: 'Messages', to: '/messages' },
     { icon: Bell, label: 'Notifications', to: '/notifications' },
   ],
   STUDENT: [
     { icon: Home, label: 'Home', to: '/dashboard' },
     { icon: Clock, label: 'Timetable', to: '/timetable' },
     { icon: BookOpen, label: 'Grades', to: '/grades' },
+    { icon: Trophy, label: 'Clubs', to: '/clubs' },
     { icon: Bell, label: 'Notifications', to: '/notifications' },
   ],
 };
@@ -71,8 +146,22 @@ export default function Sidebar() {
   };
 
   const roleLabel = {
-    IT_MANAGER: 'IT Manager', DIRECTOR: 'Director', BURSAR: 'Bursar',
-    TEACHER: 'Teacher', PARENT: 'Parent', STUDENT: 'Student'
+    IT_MANAGER: 'IT Manager',
+    DIRECTOR: 'Director',
+    FINANCIAL_CONTROLLER: 'Finance Controller',
+    AUDITOR: 'Auditor',
+    HEAD_TEACHER: 'Head Teacher',
+    DEPUTY_HEAD: 'Deputy Head',
+    HOD: 'Head of Department',
+    HEAD_OF_SECTION: 'Head of Section',
+    SENIOR_ACCOUNTANT: 'Sr Accountant',
+    BURSAR: 'Bursar',
+    DATA_MANAGER: 'Data Manager',
+    EXAM_COORDINATOR: 'Exam Coordinator',
+    TEACHER: 'Teacher',
+    SUBJECT_TEACHER: 'Subject Teacher',
+    PARENT: 'Parent',
+    STUDENT: 'Student',
   };
 
   return (

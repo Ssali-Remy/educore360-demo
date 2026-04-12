@@ -7,6 +7,10 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+// ═══════════════════════════════════════════════
+// USERS & AUTH
+// ═══════════════════════════════════════════════
+
 model User {
   id          String    @id @default(cuid())
   name        String
@@ -17,21 +21,44 @@ model User {
   campus      Campus?   @relation(fields: [campusId], references: [id])
   isActive    Boolean   @default(true)
   lastLogin   DateTime?
+  pin         String?   // 4-digit PIN for WhatsApp auth
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
-  notifications Notification[]
-  auditLogs   AuditLog[]
-  attendanceMarked Attendance[] @relation("MarkedBy")
+
+  notifications    Notification[]
+  auditLogs        AuditLog[]
+  attendanceMarked Attendance[]       @relation("MarkedBy")
+  sentMessages     Message[]          @relation("Sender")
+  receivedMessages Message[]          @relation("Receiver")
+  approvals        Approval[]         @relation("Approver")
+  requestedApprovals Approval[]       @relation("Requester")
+  staffAttendance  StaffAttendance[]
+  reportDeliveries ReportDelivery[]
+  whatsappMessages WhatsappMessage[]
 }
 
 enum Role {
   IT_MANAGER
   DIRECTOR
+  FINANCIAL_CONTROLLER
+  AUDITOR
+  HEAD_TEACHER
+  DEPUTY_HEAD
+  HOD
+  HEAD_OF_SECTION
+  SENIOR_ACCOUNTANT
   BURSAR
+  DATA_MANAGER
+  EXAM_COORDINATOR
   TEACHER
+  SUBJECT_TEACHER
   PARENT
   STUDENT
 }
+
+// ═══════════════════════════════════════════════
+// CAMPUSES
+// ═══════════════════════════════════════════════
 
 model Campus {
   id          String    @id @default(cuid())
@@ -41,11 +68,20 @@ model Campus {
   phone       String?
   email       String?
   createdAt   DateTime  @default(now())
+
   users       User[]
   students    Student[]
   staff       Staff[]
   inventory   InventoryItem[]
+  timetables  Timetable[]
+  clubs       Club[]
+  admissions  AdmissionApplication[]
+  feeStructures FeeStructure[]
 }
+
+// ═══════════════════════════════════════════════
+// MODULE 1: STUDENT ADMISSIONS & PROFILES
+// ═══════════════════════════════════════════════
 
 model Student {
   id            String    @id @default(cuid())
@@ -60,14 +96,96 @@ model Student {
   parentEmail   String?
   dateOfBirth   DateTime?
   gender        String    @default("Male")
+  nationality   String    @default("Ugandan")
+  religion      String?
   photo         String?
   address       String?
+  medicalInfo   String?
+  previousSchool String?
+  userId        String?   // linked student user account
+  parentUserId  String?   // linked parent user account
   isActive      Boolean   @default(true)
+  enrollmentStatus String @default("ENROLLED") // ENROLLED, RE_ENROLLED, GRADUATED, WITHDRAWN
   createdAt     DateTime  @default(now())
+
   feeRecords    FeeRecord[]
   payments      Payment[]
   attendance    Attendance[]
   marks         Mark[]
+  documents     StudentDocument[]
+  clubMemberships ClubMembership[]
+}
+
+model AdmissionApplication {
+  id              String    @id @default(cuid())
+  referenceNo     String    @unique
+  studentName     String
+  dateOfBirth     DateTime?
+  gender          String
+  nationality     String    @default("Ugandan")
+  religion        String?
+  previousSchool  String?
+  previousClass   String?
+  applyingForClass String
+  campusId        String
+  campus          Campus    @relation(fields: [campusId], references: [id])
+
+  // Parent info
+  parentName      String
+  parentPhone     String
+  parentEmail     String?
+  parentOccupation String?
+  relationship    String    @default("Parent")
+
+  // Emergency contact
+  emergencyName   String?
+  emergencyPhone  String?
+
+  // Medical
+  medicalConditions String?
+  allergies       String?
+
+  // Documents (JSON paths)
+  birthCertificate String?
+  passportPhoto    String?
+
+  status          String    @default("PENDING") // PENDING, APPROVED, REJECTED
+  rejectionReason String?
+  reviewedBy      String?
+  reviewedAt      DateTime?
+  createdAt       DateTime  @default(now())
+}
+
+model StudentDocument {
+  id          String    @id @default(cuid())
+  studentId   String
+  student     Student   @relation(fields: [studentId], references: [id])
+  type        String    // BIRTH_CERT, PASSPORT_PHOTO, REPORT_CARD, etc.
+  fileName    String
+  filePath    String
+  uploadedAt  DateTime  @default(now())
+}
+
+// ═══════════════════════════════════════════════
+// MODULE 2: FINANCE & FEE MANAGEMENT
+// ═══════════════════════════════════════════════
+
+model FeeStructure {
+  id          String    @id @default(cuid())
+  campusId    String
+  campus      Campus    @relation(fields: [campusId], references: [id])
+  classLevel  String    // Nursery, Primary 1-4, Primary 5-7
+  term        Int
+  year        Int
+  tuition     Float
+  transport   Float     @default(0)
+  meals       Float     @default(0)
+  activities  Float     @default(0)
+  total       Float
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([campusId, classLevel, term, year])
 }
 
 model FeeRecord {
@@ -77,7 +195,7 @@ model FeeRecord {
   term        Int       @default(1)
   year        Int       @default(2025)
   tuitionFee  Float
-  transportFee Float    @default(0)
+  transportFee Float   @default(0)
   mealsFee    Float     @default(0)
   totalFee    Float
   amountPaid  Float     @default(0)
@@ -102,10 +220,13 @@ model Payment {
   amount      Float
   method      PaymentMethod
   reference   String?
+  receiptNo   String?   @unique
   term        Int       @default(1)
   year        Int       @default(2025)
   receivedBy  String?
   notes       String?
+  isReversed  Boolean   @default(false)
+  reversalReason String?
   createdAt   DateTime  @default(now())
 }
 
@@ -118,15 +239,47 @@ enum PaymentMethod {
   CHEQUE
 }
 
+model PettyCash {
+  id          String    @id @default(cuid())
+  date        DateTime  @default(now())
+  description String
+  amountIn    Float     @default(0)
+  amountOut   Float     @default(0)
+  balance     Float
+  recordedBy  String
+  campusId    String
+  createdAt   DateTime  @default(now())
+}
+
+model BankReconciliation {
+  id           String    @id @default(cuid())
+  source       String    // MTN, AIRTEL, SCHOOLPAY, BANK
+  transactionRef String
+  amount       Float
+  studentId    String?
+  matched      Boolean   @default(false)
+  matchedPaymentId String?
+  uploadedAt   DateTime  @default(now())
+  campusId     String
+}
+
+// ═══════════════════════════════════════════════
+// MODULE 3: STUDENT ATTENDANCE
+// ═══════════════════════════════════════════════
+
 model Attendance {
   id          String    @id @default(cuid())
   studentId   String
   student     Student   @relation(fields: [studentId], references: [id])
   date        DateTime
   status      AttendanceStatus @default(PRESENT)
+  arrivalTime String?
   markedById  String?
   markedBy    User?     @relation("MarkedBy", fields: [markedById], references: [id])
   notes       String?
+  excuseReason String?
+  excusedByParent Boolean @default(false)
+  isLocked    Boolean   @default(false)
   createdAt   DateTime  @default(now())
 
   @@unique([studentId, date])
@@ -139,24 +292,65 @@ enum AttendanceStatus {
   EXCUSED
 }
 
+// ═══════════════════════════════════════════════
+// MODULE 4: EXAMS, GRADES & REPORT CARDS
+// ═══════════════════════════════════════════════
+
 model Mark {
-  id          String    @id @default(cuid())
-  studentId   String
-  student     Student   @relation(fields: [studentId], references: [id])
-  subject     String
-  term        Int       @default(1)
-  year        Int       @default(2025)
-  opener      Float     @default(0)
-  midterm     Float     @default(0)
-  endOfTerm   Float     @default(0)
-  total       Float     @default(0)
-  grade       String    @default("F9")
+  id             String    @id @default(cuid())
+  studentId      String
+  student        Student   @relation(fields: [studentId], references: [id])
+  subject        String
+  term           Int       @default(1)
+  year           Int       @default(2025)
+  opener         Float     @default(0)
+  midterm        Float     @default(0)
+  endOfTerm      Float     @default(0)
+  total          Float     @default(0)
+  grade          String    @default("F9")
   teacherComment String?
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  approvalStatus String    @default("DRAFT") // DRAFT, SUBMITTED, HOD_APPROVED, HT_APPROVED, PUBLISHED
+  hodApprovedBy  String?
+  htApprovedBy   String?
+  hodApprovedAt  DateTime?
+  htApprovedAt   DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
   @@unique([studentId, subject, term, year])
 }
+
+model ExamSchedule {
+  id          String    @id @default(cuid())
+  name        String    // "Term 1 End of Term 2025"
+  type        String    // OPENER, MIDTERM, END_OF_TERM
+  classLevel  String
+  startDate   DateTime
+  endDate     DateTime
+  campusId    String
+  createdAt   DateTime  @default(now())
+}
+
+model ReportCard {
+  id            String    @id @default(cuid())
+  studentId     String
+  term          Int
+  year          Int
+  classPosition Int?
+  totalStudents Int?
+  average       Float?
+  htComment     String?
+  ctComment     String?
+  nextTermDate  String?
+  isPublished   Boolean   @default(false)
+  generatedAt   DateTime  @default(now())
+
+  @@unique([studentId, term, year])
+}
+
+// ═══════════════════════════════════════════════
+// MODULE 5: HR & PAYROLL
+// ═══════════════════════════════════════════════
 
 model Staff {
   id            String    @id @default(cuid())
@@ -175,10 +369,18 @@ model Staff {
   bankName      String?
   qualification String?
   joinDate      DateTime?
+  contractStart DateTime?
+  contractEnd   DateTime?
+  emergencyName String?
+  emergencyPhone String?
   isActive      Boolean   @default(true)
+  userId        String?   // linked user account
   createdAt     DateTime  @default(now())
+
   payrolls      Payroll[]
   leaveRequests LeaveRequest[]
+  appraisals    Appraisal[]
+  disciplinary  DisciplinaryRecord[]
 }
 
 model Payroll {
@@ -194,7 +396,7 @@ model Payroll {
   nssfEmployer  Float
   paye          Float
   netSalary     Float
-  status        String    @default("PENDING")
+  status        String    @default("PENDING") // PENDING, SA_REVIEWED, FC_APPROVED, DIRECTOR_SIGNED, PAID
   createdAt     DateTime  @default(now())
 
   @@unique([staffId, month, year])
@@ -204,15 +406,65 @@ model LeaveRequest {
   id          String    @id @default(cuid())
   staffId     String
   staff       Staff     @relation(fields: [staffId], references: [id])
-  leaveType   String
+  leaveType   String    // ANNUAL, SICK, MATERNITY, PATERNITY, COMPASSIONATE
   startDate   DateTime
   endDate     DateTime
   days        Int
   reason      String?
-  status      String    @default("PENDING")
+  actingOfficer String?
+  status      String    @default("PENDING") // PENDING, APPROVED, DECLINED
   approvedBy  String?
+  declineReason String?
   createdAt   DateTime  @default(now())
 }
+
+model LeaveBalance {
+  id          String    @id @default(cuid())
+  staffId     String
+  year        Int
+  annual      Int       @default(21)
+  sick        Int       @default(10)
+  maternity   Int       @default(60)
+  paternity   Int       @default(4)
+  compassionate Int     @default(5)
+
+  @@unique([staffId, year])
+}
+
+model Appraisal {
+  id              String    @id @default(cuid())
+  staffId         String
+  staff           Staff     @relation(fields: [staffId], references: [id])
+  term            Int
+  year            Int
+  teachingQuality Int       @default(0) // 1-5
+  punctuality     Int       @default(0)
+  communication   Int       @default(0)
+  teamwork        Int       @default(0)
+  subjectKnowledge Int      @default(0)
+  overallRating   Float     @default(0)
+  comment         String?
+  appraisedBy     String
+  createdAt       DateTime  @default(now())
+
+  @@unique([staffId, term, year])
+}
+
+model DisciplinaryRecord {
+  id          String    @id @default(cuid())
+  staffId     String
+  staff       Staff     @relation(fields: [staffId], references: [id])
+  date        DateTime
+  nature      String
+  actionTaken String
+  escalatedTo String?
+  recordedBy  String
+  createdAt   DateTime  @default(now())
+}
+
+// ═══════════════════════════════════════════════
+// MODULE 6: INVENTORY & ASSET MANAGEMENT
+// ═══════════════════════════════════════════════
 
 model InventoryItem {
   id            String    @id @default(cuid())
@@ -225,7 +477,12 @@ model InventoryItem {
   campus        Campus    @relation(fields: [campusId], references: [id])
   condition     String    @default("Good")
   location      String?
+  serialNumber  String?
   isAsset       Boolean   @default(false)
+  purchaseDate  DateTime?
+  purchaseCost  Float?
+  assignedTo    String?
+  depreciationRate Float? @default(0)
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
   issueLog      IssueLog[]
@@ -236,12 +493,198 @@ model IssueLog {
   itemId      String
   item        InventoryItem @relation(fields: [itemId], references: [id])
   issuedTo    String
+  department  String?
   quantity    Int
   issuedDate  DateTime  @default(now())
   returnDate  DateTime?
   returned    Boolean   @default(false)
+  returnCondition String?
   notes       String?
 }
+
+model PurchaseRequest {
+  id           String    @id @default(cuid())
+  itemName     String
+  quantity     Int
+  reason       String
+  estimatedCost Float
+  urgency      String    @default("NORMAL") // LOW, NORMAL, HIGH, URGENT
+  campusId     String
+  requestedBy  String
+  status       String    @default("PENDING") // PENDING, HT_APPROVED, FC_APPROVED, DIR_APPROVED, PO_GENERATED
+  approvedBy   String?
+  poNumber     String?
+  createdAt    DateTime  @default(now())
+}
+
+model StockMovement {
+  id          String    @id @default(cuid())
+  itemId      String
+  type        String    // RECEIVED, ISSUED, RETURNED, ADJUSTED
+  quantity    Int
+  supplier    String?
+  unitCost    Float?
+  deliveryNote String?
+  recordedBy  String
+  createdAt   DateTime  @default(now())
+}
+
+// ═══════════════════════════════════════════════
+// MODULE 7: PARENT & WHATSAPP PORTAL
+// ═══════════════════════════════════════════════
+
+model Message {
+  id          String    @id @default(cuid())
+  senderId    String
+  sender      User      @relation("Sender", fields: [senderId], references: [id])
+  receiverId  String
+  receiver    User      @relation("Receiver", fields: [receiverId], references: [id])
+  content     String
+  read        Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+}
+
+model MeetingBooking {
+  id          String    @id @default(cuid())
+  parentId    String
+  teacherId   String
+  date        DateTime
+  timeSlot    String
+  status      String    @default("PENDING") // PENDING, CONFIRMED, CANCELLED
+  notes       String?
+  createdAt   DateTime  @default(now())
+}
+
+model WhatsappMessage {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id])
+  direction   String    // INBOUND, OUTBOUND
+  message     String
+  messageType String    @default("TEXT") // TEXT, BALANCE, ATTENDANCE, GRADES, ALERT
+  phone       String?
+  delivered   Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+}
+
+// ═══════════════════════════════════════════════
+// MODULE 8: CO-CURRICULAR ACTIVITIES
+// ═══════════════════════════════════════════════
+
+model Club {
+  id          String    @id @default(cuid())
+  name        String
+  description String?
+  days        String?    // "Monday, Wednesday"
+  time        String?    // "3:30 PM - 5:00 PM"
+  maxMembers  Int       @default(30)
+  fee         Float     @default(0)
+  campusId    String
+  campus      Campus    @relation(fields: [campusId], references: [id])
+  clubMasterId String?  // staff user id
+  isActive    Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+
+  memberships  ClubMembership[]
+  activities   ClubActivity[]
+  clubAttendance ClubAttendance[]
+}
+
+model ClubMembership {
+  id          String    @id @default(cuid())
+  clubId      String
+  club        Club      @relation(fields: [clubId], references: [id])
+  studentId   String
+  student     Student   @relation(fields: [studentId], references: [id])
+  status      String    @default("PENDING") // PENDING, APPROVED, REJECTED
+  feePaid     Boolean   @default(false)
+  joinedAt    DateTime  @default(now())
+
+  @@unique([clubId, studentId])
+}
+
+model ClubActivity {
+  id          String    @id @default(cuid())
+  clubId      String
+  club        Club      @relation(fields: [clubId], references: [id])
+  date        DateTime
+  description String
+  achievement String?
+  createdAt   DateTime  @default(now())
+}
+
+model ClubAttendance {
+  id          String    @id @default(cuid())
+  clubId      String
+  club        Club      @relation(fields: [clubId], references: [id])
+  studentId   String
+  date        DateTime
+  present     Boolean   @default(true)
+
+  @@unique([clubId, studentId, date])
+}
+
+// ═══════════════════════════════════════════════
+// MODULE 9: STAFF ATTENDANCE & BIOMETRICS
+// ═══════════════════════════════════════════════
+
+model StaffAttendance {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id])
+  date        DateTime
+  checkIn     DateTime?
+  checkOut    DateTime?
+  isLate      Boolean   @default(false)
+  isAbsent    Boolean   @default(false)
+  hoursLogged Float?
+  createdAt   DateTime  @default(now())
+
+  @@unique([userId, date])
+}
+
+// ═══════════════════════════════════════════════
+// MODULE 10: REPORTING & ANALYTICS
+// ═══════════════════════════════════════════════
+
+model ScheduledReport {
+  id          String    @id @default(cuid())
+  name        String
+  type        String    // DAILY_BRIEFING, DAILY_COLLECTIONS, WEEKLY_SUMMARY, MONTHLY, TERM
+  schedule    String    // cron expression
+  recipients  String    // comma-separated role names
+  lastRun     DateTime?
+  isActive    Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+}
+
+model ReportDelivery {
+  id          String    @id @default(cuid())
+  reportName  String
+  content     String    @db.Text
+  recipientId String
+  recipient   User      @relation(fields: [recipientId], references: [id])
+  isRead      Boolean   @default(false)
+  readAt      DateTime?
+  deliveredVia String   @default("DASHBOARD") // DASHBOARD, WHATSAPP, EMAIL
+  createdAt   DateTime  @default(now())
+}
+
+model CustomReport {
+  id          String    @id @default(cuid())
+  name        String
+  campuses    String?   // comma-separated campus ids
+  classes     String?
+  dateFrom    DateTime?
+  dateTo      DateTime?
+  metrics     String    // comma-separated: attendance, fees, marks, staff, inventory
+  createdBy   String
+  createdAt   DateTime  @default(now())
+}
+
+// ═══════════════════════════════════════════════
+// MODULE 11: SYSTEM ADMIN & AUDIT
+// ═══════════════════════════════════════════════
 
 model Notification {
   id          String    @id @default(cuid())
@@ -264,6 +707,7 @@ model AuditLog {
   details     String?
   ipAddress   String?
   userAgent   String?
+  isFinancial Boolean   @default(false)
   createdAt   DateTime  @default(now())
 }
 
@@ -272,6 +716,7 @@ model Timetable {
   class       String
   section     String    @default("A")
   campusId    String
+  campus      Campus    @relation(fields: [campusId], references: [id])
   dayOfWeek   Int
   period      Int
   startTime   String
@@ -292,4 +737,27 @@ model Announcement {
   targetRole  String?
   createdBy   String?
   createdAt   DateTime  @default(now())
+}
+
+model SystemSetting {
+  id          String    @id @default(cuid())
+  key         String    @unique
+  value       String
+  updatedBy   String?
+  updatedAt   DateTime  @updatedAt
+}
+
+model Approval {
+  id          String    @id @default(cuid())
+  type        String    // DISCOUNT, BURSARY, REFUND, LARGE_PAYMENT, PAYROLL, PURCHASE, LEAVE
+  requesterId String
+  requester   User      @relation("Requester", fields: [requesterId], references: [id])
+  approverId  String?
+  approver    User?     @relation("Approver", fields: [approverId], references: [id])
+  status      String    @default("PENDING") // PENDING, APPROVED, REJECTED
+  details     String?   @db.Text
+  amount      Float?
+  reason      String?
+  createdAt   DateTime  @default(now())
+  resolvedAt  DateTime?
 }
